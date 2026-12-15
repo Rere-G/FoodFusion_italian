@@ -1,7 +1,7 @@
 <?php
 $pageTitle   = 'Italian home cooking';
 $currentPage = 'home';
-$pageScripts = ['assets/js/hero-motion.js', 'assets/js/recipe.js', 'assets/js/community.js', 'assets/js/home.js'];
+$pageScripts = ['assets/js/hero-motion.js', 'assets/js/recipe.js', 'assets/js/home.js'];
 include 'includes/header.php';
 ?>
 
@@ -183,7 +183,11 @@ include 'includes/header.php';
               <p class="hero__lead">Recipes from the Alps to Sicily, step-by-step cooking help, and the stories of the families who cook them.</p>
               <div class="d-flex flex-wrap gap-3 mt-4">
                 <a class="ff-btn ff-btn--primary ff-btn--lg" href="#map"><i class="bi bi-map" aria-hidden="true"></i> Explore the map</a>
-                <button class="ff-btn ff-btn--outline ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Join the table</button>
+                <?php if (current_user()): ?>
+                  <a class="ff-btn ff-btn--outline ff-btn--lg" href="recipes.php">Browse recipes</a>
+                <?php else: ?>
+                  <button class="ff-btn ff-btn--outline ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Join the table</button>
+                <?php endif; ?>
               </div>
             </div>
           </div>
@@ -427,18 +431,7 @@ include 'includes/header.php';
   </section>
 
 
-  <!-- 9. MONTHLY CHALLENGE ================================================ -->
-  <section class="ff-section ff-section--cream" aria-labelledby="challengeTitle">
-    <div class="container-xl">
-      <!-- community.js fills the ticket and the entries (the same code runs on community.php) -->
-      <div id="challenge"></div>
-      <h3 class="h4 fw-bold mt-5">Entries so far</h3>
-      <ul class="entry-grid" id="entryList"></ul>
-    </div>
-  </section>
-
-
-  <!-- 10. UPCOMING EVENTS: Bootstrap carousel ============================= -->
+  <!-- 9. UPCOMING EVENTS: Bootstrap carousel ============================= -->
   <section class="ff-section ff-section--piscine" aria-labelledby="eventsTitle">
     <div class="container-xl">
       <div class="section-head section-head--split">

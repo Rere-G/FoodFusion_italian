@@ -77,11 +77,12 @@ include 'includes/header.php';
               <div class="col-md-5 ff-field">
                 <label for="contactRegion">Region (optional)</label>
                 <select id="contactRegion" name="dish_region">
+                  <button><selectedcontent></selectedcontent></button>
                   <option value="">Not sure</option>
-                  <option value="north">The North</option>
-                  <option value="centre">The Centre</option>
-                  <option value="south">The South</option>
-                  <option value="islands">The Islands</option>
+                  <option value="north">The North <span class="opt-note">(Il Nord)</span></option>
+                  <option value="centre">The Centre <span class="opt-note">(Il Centro)</span></option>
+                  <option value="south">The South <span class="opt-note">(Il Sud)</span></option>
+                  <option value="islands">The Islands <span class="opt-note">(Le Isole)</span></option>
                 </select>
               </div>
             </div>

@@ -1,7 +1,43 @@
-// FoodFusion database ERD (19 tables, 22 relationships)
+// FoodFusion database ERD (34 tables, 41 relationships)
 // Paste into https://dbdiagram.io to get an editable diagram.
 // Types with a space in them (e.g. "INT UNSIGNED") are written in quotes.
-// Column names match the fields in assets/js/data.js, which the phase 2 API will return.
+// Sections run in the same order as docs/foodfusion-erd.sql, so every table
+// only refers to tables listed above it.
+//
+// Design rules
+// - Every table has a primary key; every link is a foreign key with a delete rule.
+// - Categories the brief names (cuisine type, dietary preference, cooking
+//   difficulty) and lists the site shows with labels (courses, units, news tags)
+//   are lookup TABLES. Small fixed sets with no extra data (post type, tip topic,
+//   resource kind ...) are ENUMs.
+// - Counts the site shows (likes, downloads, seats taken) are COUNT(*), never
+//   stored numbers.
+// - All dates and times are DATETIME (no TIMESTAMP year-2038 limit).
+//
+// Normalisation (every table is in 3NF)
+// - 1NF: one value per cell and no repeating groups. Lists are rows in their
+//   own table (ingredients, steps, dietary preferences), never
+//   "one per line" text or numbered columns. Every table has a primary key.
+// - 2NF: in tables with a composite key (recipe_ingredients, post_likes,
+//   saved_recipes ...) every other column needs the WHOLE key. Facts about
+//   only one side live in that side's table (ingredients.name, not
+//   recipe_ingredients.name).
+// - 3NF: no column depends on another non-key column. Labels and icons of a
+//   category live in its lookup table (news_tags.icon, cuisines.name_it),
+//   member names and towns live only in users, and values that can be worked
+//   out (the file type from the file name, counts) are not stored.
+//
+// The phase 2 API returns the same field names as assets/js/data.js, except:
+//   cuisine_id (any table)          -> region  (the cuisine's slug, e.g. "south")
+//   recipes.course_id / difficulty_id -> course / difficulty (their slugs)
+//   units.code via metric_unit_id / us_unit_id -> metric.unit / us.unit ("" when NULL)
+//   ingredients.name + ", " + recipe_ingredients.preparation -> ingredient name
+//   news_tags.name / news_tags.icon -> tag / icon
+//   resource_videos.duration_seconds -> duration ("4:24")
+//   resource_files.file_path extension -> file_type ("PDF")
+//   users.first_name / users.location -> user_name / user_location on posts
+//   recipes.image_path / cutout_path -> image / cutout_image
+//   team_members.home_town          -> from
 
 Project FoodFusion {
   database_type: 'MySQL'
@@ -9,24 +45,34 @@ Project FoodFusion {
 }
 
 // ---------- ENUM values ----------
-Enum recipe_course {
-  antipasto
-  primo
-  secondo
-  contorno
-  dolce
+Enum user_role {
+  member
+  admin
 }
 
-Enum recipe_difficulty {
-  easy
-  medium
-  hard
+Enum unit_system {
+  metric
+  us
+}
+
+Enum unit_scope {
+  metric
+  us
+  both
 }
 
 Enum post_type {
   recipe
   tip
   story
+}
+
+Enum tip_topic {
+  technique
+  ingredients
+  storage
+  zero_waste
+  equipment
 }
 
 Enum resource_category {
@@ -52,79 +98,119 @@ Enum message_status {
   replied
 }
 
-// ---------- Accounts & security ----------
+// ---------- 1. Accounts & security (3 tables) ----------
 Table users [headercolor: #1F3546] {
   user_id "INT UNSIGNED" [pk, increment]
   first_name "VARCHAR(50)" [not null]
   last_name "VARCHAR(50)" [not null]
-  email "VARCHAR(255)" [not null, unique]
-  password_hash "VARCHAR(255)" [not null, note: 'password_hash() output, never the plain password']
+  email "VARCHAR(255)" [not null, unique, note: 'Login name']
+  password_hash "VARCHAR(255)" [not null, note: 'password_hash() output (bcrypt), never the plain password']
+  role user_role [not null, default: 'member', note: 'admin = FoodFusion team: replies to messages, features posts']
   location "VARCHAR(60)" [null, note: 'Shown on community posts, e.g. "Naples"']
-  failed_attempts "TINYINT UNSIGNED" [not null, default: 0]
+  preferred_units unit_system [not null, default: 'metric', note: 'Metric or US cups on recipe pages, kept across devices']
+  failed_attempts "TINYINT UNSIGNED" [not null, default: 0, note: 'Lockout counter, reset to 0 on a successful login. Kept here so each login is a one-row check; login_attempts is the history.']
   lockout_until DATETIME [null, note: 'NOW() + 3 minutes after the 3rd failed attempt']
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  terms_accepted_at DATETIME [not null, note: 'When the "agree" box on the Join form was ticked']
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
 }
 
 Table password_resets [headercolor: #1F3546] {
   reset_id "INT UNSIGNED" [pk, increment]
   user_id "INT UNSIGNED" [not null]
-  token_hash "CHAR(64)" [not null]
+  token_hash "CHAR(64)" [not null, unique, note: 'SHA-256 of the emailed token; the token itself is never stored']
   expires_at DATETIME [not null]
-  used_at DATETIME [null]
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  used_at DATETIME [null, note: 'Set when used, so a link works only once']
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
 }
 
-Table login_attempts [headercolor: #1F3546] {
+Table login_attempts [headercolor: #1F3546, note: 'Audit log of every login try. users.failed_attempts drives the lockout; this table shows who tried and from where.'] {
   attempt_id "BIGINT UNSIGNED" [pk, increment]
   user_id "INT UNSIGNED" [null, note: 'NULL when the email matches no account']
   email_entered "VARCHAR(255)" [not null]
   ip_address "VARCHAR(45)" [not null, note: '45 characters fits IPv6']
   succeeded BOOLEAN [not null]
-  attempted_at DATETIME [not null]
+  attempted_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (email_entered, attempted_at) [note: 'Fast "recent failures for this email" lookup']
+  }
 }
 
-// ---------- Recipes ----------
-Table regions [headercolor: #B23E10] {
-  region_id "TINYINT UNSIGNED" [pk, increment]
-  slug "VARCHAR(20)" [not null, unique]
-  name "VARCHAR(50)" [not null]
-  name_it "VARCHAR(50)" [not null]
-  description TEXT
+// ---------- 2. Recipes (11 tables) ----------
+Table cuisines [headercolor: #B23E10, note: 'Cuisine type (brief): the four regional cuisines of Italy. Also used by community posts, events and recipe requests.'] {
+  cuisine_id "TINYINT UNSIGNED" [pk, increment]
+  slug "VARCHAR(20)" [not null, unique, note: 'north, centre, south, islands']
+  name "VARCHAR(50)" [not null, note: 'e.g. "The South"']
+  name_it "VARCHAR(50)" [not null, note: 'e.g. "Il Sud"']
+  description TEXT [null]
+}
+
+Table courses [headercolor: #B23E10, note: 'The Italian menu courses on the recipe collection menu board'] {
+  course_id "TINYINT UNSIGNED" [pk, increment]
+  slug "VARCHAR(20)" [not null, unique, note: 'antipasto, primo, secondo, contorno, dolce']
+  name "VARCHAR(30)" [not null, note: 'e.g. "Primo"']
+  name_plural "VARCHAR(30)" [not null, note: 'e.g. "Primi" on the menu board']
+  name_en "VARCHAR(40)" [not null, note: 'e.g. "First course"']
+  sort_order "TINYINT UNSIGNED" [not null, unique, note: 'Menu order: antipasto first, dolce last']
+}
+
+Table difficulty_levels [headercolor: #B23E10, note: 'Cooking difficulty (brief)'] {
+  difficulty_id "TINYINT UNSIGNED" [pk, increment]
+  slug "VARCHAR(10)" [not null, unique, note: 'easy, medium, hard']
+  label "VARCHAR(20)" [not null, note: 'e.g. "Medium"']
+  level "TINYINT UNSIGNED" [not null, unique, note: '1 to 3: the dots on recipe cards and the "Easiest first" sort']
 }
 
 Table recipes [headercolor: #B23E10] {
   recipe_id "INT UNSIGNED" [pk, increment]
-  region_id "TINYINT UNSIGNED" [not null]
-  title "VARCHAR(120)" [not null]
+  cuisine_id "TINYINT UNSIGNED" [not null]
+  course_id "TINYINT UNSIGNED" [not null]
+  difficulty_id "TINYINT UNSIGNED" [not null]
+  title "VARCHAR(120)" [not null, note: 'Italian name, e.g. "Cacio e pepe"']
   title_en "VARCHAR(120)" [not null]
-  description TEXT
-  course recipe_course [not null]
-  difficulty recipe_difficulty [not null]
+  description TEXT [null]
   time_minutes "SMALLINT UNSIGNED" [not null]
   time_note "VARCHAR(60)" [null, note: 'Waiting time that is not active cooking, e.g. "plus 24 hr dough"']
   base_servings "TINYINT UNSIGNED" [not null]
   image_path "VARCHAR(255)" [null, note: 'Photo on recipe cards and the recipe page']
   image_alt "VARCHAR(255)" [not null]
-  cutout_path "VARCHAR(255)" [null, note: 'Round transparent cut-out that spins in the homepage Featured recipes section']
-  featured_order "TINYINT UNSIGNED" [null, unique, note: 'Homepage Featured recipes: 1 = Recipe of the week, 2, 3 ...; NULL = not featured']
-  region_pick_order "TINYINT UNSIGNED" [null, note: 'Order among the 3 dishes shown for its region on the homepage map; NULL = not shown']
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`, note: 'Newest first in "Latest recipes"']
+  cutout_path "VARCHAR(255)" [null, note: 'Round cut-out that spins in the homepage Featured recipes section']
+  featured_order "TINYINT UNSIGNED" [null, unique, note: 'Homepage Featured recipes: 1 = Recipe of the week; NULL = not featured']
+  map_pick_order "TINYINT UNSIGNED" [null, note: 'Order among the 3 dishes shown for its cuisine on the homepage map; NULL = not shown']
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`, note: 'Newest first in "Latest recipes"']
 
   indexes {
-    (region_id, region_pick_order) [unique, note: 'One recipe per map slot in each region']
+    (cuisine_id, map_pick_order) [unique, note: 'One recipe per map slot in each cuisine']
   }
 }
 
-Table recipe_ingredients [headercolor: #B23E10] {
+Table ingredients [headercolor: #B23E10, note: 'One row per ingredient, shared by every recipe that uses it'] {
   ingredient_id "INT UNSIGNED" [pk, increment]
+  name "VARCHAR(80)" [not null, unique, note: 'e.g. "Garlic clove"']
+}
+
+Table units [headercolor: #B23E10, note: 'Units for the Metric / US switch: g, ml, oz, cup, tbsp, tsp, pinch'] {
+  unit_id "TINYINT UNSIGNED" [pk, increment]
+  code "VARCHAR(10)" [not null, unique, note: 'Shown after the amount, e.g. "g", "cup"']
+  name "VARCHAR(30)" [not null, note: 'e.g. "gram", "tablespoon"']
+  system unit_scope [not null, note: 'metric (g, ml), us (oz, cup) or both (tbsp, tsp, pinch)']
+}
+
+Table recipe_ingredients [headercolor: #B23E10, note: 'Junction table: many-to-many between recipes and ingredients, holding the amount each recipe needs'] {
   recipe_id "INT UNSIGNED" [not null]
-  sort_order "TINYINT UNSIGNED" [not null]
-  name "VARCHAR(120)" [not null]
+  ingredient_id "INT UNSIGNED" [not null]
+  sort_order "TINYINT UNSIGNED" [not null, note: 'Position in the recipe list']
+  preparation "VARCHAR(60)" [null, note: 'e.g. "finely grated", "for frying"']
   metric_qty "DECIMAL(8,2)" [null, note: 'Per serving. NULL = to taste']
-  metric_unit "VARCHAR(10)" [not null, note: 'Empty string for counted items, e.g. 2 eggs']
+  metric_unit_id "TINYINT UNSIGNED" [null, note: 'NULL for counted items, e.g. 2 eggs']
   us_qty "DECIMAL(8,2)" [null]
-  us_unit "VARCHAR(10)" [not null]
+  us_unit_id "TINYINT UNSIGNED" [null, note: 'NULL for counted items']
   note "VARCHAR(60)" [null, note: 'Shown instead of an amount, e.g. "to taste"']
+
+  indexes {
+    (recipe_id, ingredient_id) [pk, note: 'Each ingredient is listed once per recipe']
+    (recipe_id, sort_order) [unique, note: 'No two ingredients share a position']
+  }
 }
 
 Table recipe_steps [headercolor: #B23E10] {
@@ -132,16 +218,21 @@ Table recipe_steps [headercolor: #B23E10] {
   recipe_id "INT UNSIGNED" [not null]
   step_number "TINYINT UNSIGNED" [not null]
   instruction TEXT [not null, note: '{0}, {1} ... are replaced by ingredient amounts for the chosen servings']
-  time_minutes "SMALLINT UNSIGNED" [null]
+  time_minutes "SMALLINT UNSIGNED" [null, note: 'Starts the step timer in cook mode']
+
+  indexes {
+    (recipe_id, step_number) [unique, note: 'No two step 3s in the same recipe']
+  }
 }
 
-Table dietary_tags [headercolor: #B23E10] {
+Table dietary_preferences [headercolor: #B23E10, note: 'Dietary preference (brief)'] {
   dietary_id "TINYINT UNSIGNED" [pk, increment]
   slug "VARCHAR(20)" [not null, unique, note: 'vegetarian, vegan, gluten_free']
-  label "VARCHAR(40)" [not null]
+  label "VARCHAR(40)" [not null, note: 'e.g. "Gluten-free"']
+  description "VARCHAR(200)" [null, note: 'e.g. "No meat or fish"']
 }
 
-Table recipe_dietary [note: 'Junction table: many-to-many between recipes and dietary_tags'] {
+Table recipe_dietary_preferences [headercolor: #B23E10, note: 'Junction table: many-to-many between recipes and dietary_preferences. A recipe can be vegan and gluten-free at once.'] {
   recipe_id "INT UNSIGNED" [not null]
   dietary_id "TINYINT UNSIGNED" [not null]
 
@@ -150,158 +241,260 @@ Table recipe_dietary [note: 'Junction table: many-to-many between recipes and di
   }
 }
 
-// ---------- Community ----------
-Table community_posts [headercolor: #3A5A72] {
-  post_id "INT UNSIGNED" [pk, increment]
+Table saved_recipes [headercolor: #B23E10, note: 'Junction table: many-to-many between users and recipes (the Join pop-up promises "save recipes")'] {
   user_id "INT UNSIGNED" [not null]
-  region_id "TINYINT UNSIGNED" [not null]
+  recipe_id "INT UNSIGNED" [not null]
+  saved_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (user_id, recipe_id) [pk, note: 'A recipe can be saved once per member']
+  }
+}
+
+// ---------- 3. Community Cookbook (8 tables) ----------
+// community_posts holds what every post shares. Each type has its own
+// table, 1-to-1 on post_id: recipe -> community_recipes (+ ingredient lines
+// and steps), tip -> cooking_tips, story -> culinary_stories.
+Table community_posts [headercolor: #3A5A72, note: 'Shared part of every Community Cookbook post; type says which table holds the rest'] {
+  post_id "INT UNSIGNED" [pk, increment]
+  user_id "INT UNSIGNED" [not null, note: 'Posting needs a login; the name and town shown come from users']
+  cuisine_id "TINYINT UNSIGNED" [not null]
   type post_type [not null]
   title "VARCHAR(100)" [not null]
   body TEXT [not null]
-  ingredients_text TEXT [null, note: 'Recipe posts: one ingredient per line']
-  steps_text TEXT [null, note: 'Recipe posts: one step per line']
-  place "VARCHAR(60)" [null, note: 'Story postcards: the town in "Saluti da ...", e.g. Bari']
-  area "VARCHAR(60)" [null, note: 'Story postcards: the Italian region of that town, e.g. Puglia']
   image_path "VARCHAR(255)" [null]
-  image_alt "VARCHAR(255)" [null, note: 'Required when image_path is set']
-  is_featured BOOLEAN [not null, default: false]
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  image_alt "VARCHAR(255)" [null, note: 'Set whenever image_path is set; the post title if the member gives no description']
+  is_featured BOOLEAN [not null, default: false, note: 'Chosen by an admin']
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table community_recipes [headercolor: #3A5A72, note: 'Recipe posts: a family recipe shared by a member'] {
+  post_id "INT UNSIGNED" [pk, note: 'Same id as the community_posts row (1-to-1)']
+  servings "TINYINT UNSIGNED" [not null]
+  time_minutes "SMALLINT UNSIGNED" [null]
+}
+
+Table community_recipe_ingredients [headercolor: #3A5A72, note: 'One row per ingredient line the member typed, e.g. "300 g mixed short pasta"'] {
+  post_id "INT UNSIGNED" [not null]
+  line_number "TINYINT UNSIGNED" [not null]
+  ingredient_text "VARCHAR(150)" [not null]
+
+  indexes {
+    (post_id, line_number) [pk]
+  }
+}
+
+Table community_recipe_steps [headercolor: #3A5A72, note: 'One row per method step the member typed'] {
+  post_id "INT UNSIGNED" [not null]
+  step_number "TINYINT UNSIGNED" [not null]
+  instruction TEXT [not null]
+
+  indexes {
+    (post_id, step_number) [pk]
+  }
+}
+
+Table cooking_tips [headercolor: #3A5A72, note: 'Tip posts: a kitchen trick that works'] {
+  post_id "INT UNSIGNED" [pk, note: 'Same id as the community_posts row (1-to-1)']
+  topic tip_topic [not null, note: 'Shown on the badge, e.g. "Tip · Technique"']
+}
+
+Table culinary_stories [headercolor: #3A5A72, note: 'Story posts: the memory behind a dish, shown as a "Saluti da ..." postcard. The name and town signed under it come from users.'] {
+  post_id "INT UNSIGNED" [pk, note: 'Same id as the community_posts row (1-to-1)']
+  place "VARCHAR(60)" [not null, note: 'The town in "Saluti da ...", e.g. Bari']
 }
 
 Table comments [headercolor: #3A5A72] {
   comment_id "INT UNSIGNED" [pk, increment]
   post_id "INT UNSIGNED" [not null]
-  user_id "INT UNSIGNED" [not null]
+  user_id "INT UNSIGNED" [not null, note: 'Commenting needs a login']
   body TEXT [not null]
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
 }
 
-Table post_likes [note: 'Junction table: many-to-many between users and community_posts. The composite PK stops double likes. Like counts are COUNT(*) here, never a stored number.'] {
+Table post_likes [headercolor: #3A5A72, note: 'Junction table: many-to-many between users and community_posts. The composite PK stops double likes.'] {
   user_id "INT UNSIGNED" [not null]
   post_id "INT UNSIGNED" [not null]
-  liked_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  liked_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
 
   indexes {
     (user_id, post_id) [pk]
   }
 }
 
-Table challenges [headercolor: #3A5A72] {
-  challenge_id "INT UNSIGNED" [pk, increment]
-  title "VARCHAR(100)" [not null]
-  description TEXT
-  rules TEXT [note: 'One rule per line']
-  starts_on DATE [not null, note: 'Its month gives the "November" label']
-  closes_on DATE [not null]
-}
-
-Table challenge_entries [headercolor: #3A5A72, note: 'An entry is a community post: its title, photo and author come from the post, and liking an entry adds a row to post_likes for that post.'] {
-  entry_id "INT UNSIGNED" [pk, increment]
-  challenge_id "INT UNSIGNED" [not null]
-  post_id "INT UNSIGNED" [not null, unique, note: 'A post can enter a challenge only once']
-  entered_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
-}
-
-// ---------- Contact & site content ----------
-Table contact_messages [headercolor: #F0D08C] {
-  message_id "INT UNSIGNED" [pk, increment]
-  user_id "INT UNSIGNED" [null, note: 'NULL for visitors who are not logged in']
-  dish_region_id "TINYINT UNSIGNED" [null, note: 'Recipe requests only']
-  name "VARCHAR(80)" [not null]
-  email "VARCHAR(255)" [not null]
-  reason contact_reason [not null]
-  subject "VARCHAR(120)" [not null]
-  message TEXT [not null]
-  dish_name "VARCHAR(100)" [null, note: 'Recipe requests only']
-  rating "TINYINT UNSIGNED" [null, note: '1 to 5, feedback only']
-  status message_status [not null, default: 'new']
-  created_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
-}
-
-Table team_members [headercolor: #F0D08C] {
+// ---------- 4. Team & news (3 tables) ----------
+Table team_members [headercolor: #F0D08C, note: 'The people on the About us page'] {
   member_id "INT UNSIGNED" [pk, increment]
   favourite_recipe_id "INT UNSIGNED" [null]
   name "VARCHAR(80)" [not null]
-  role "VARCHAR(80)" [not null]
-  role_it "VARCHAR(80)" [not null]
-  bio TEXT
-  home_town "VARCHAR(60)"
+  role "VARCHAR(80)" [not null, note: 'Job title, e.g. "Recipe tester"']
+  role_it "VARCHAR(80)" [not null, note: 'Italian job titles change with the person (Fondatrice, Fotografo), so this is not a copy of role']
+  bio TEXT [null]
+  home_town "VARCHAR(60)" [null]
 }
 
-Table resources [headercolor: #F0D08C] {
-  resource_id "INT UNSIGNED" [pk, increment]
-  recipe_id "INT UNSIGNED" [null, note: 'Recipe cards: the recipe printed. Videos: the "Cook it next" recipe']
-  category resource_category [not null]
-  kind resource_kind [not null]
-  title "VARCHAR(120)" [not null]
-  title_it "VARCHAR(120)" [null, note: 'Italian subtitle under a video title']
-  description TEXT
-  file_path "VARCHAR(255)" [null]
-  file_type "VARCHAR(10)" [null]
-  file_size_kb "INT UNSIGNED" [null]
-  video_url "VARCHAR(255)" [null, note: 'YouTube watch URL; the player is built from its v= id']
-  video_channel "VARCHAR(80)" [null, note: 'Who made the video (credited on the page)']
-  duration "VARCHAR(8)" [null, note: 'Shown as m:ss, e.g. 4:24']
-  thumbnail_path "VARCHAR(255)" [null, note: 'Local copy, so nothing loads from YouTube before Play']
-  skill "VARCHAR(40)" [null, note: 'Technique taught, e.g. Emulsion']
-}
-
-Table events [headercolor: #F0D08C] {
-  event_id "INT UNSIGNED" [pk, increment]
-  host_member_id "INT UNSIGNED" [null, note: 'Team member who runs the class']
-  region_id "TINYINT UNSIGNED" [null, note: 'Region the class cooks from']
-  title "VARCHAR(100)" [not null]
-  title_it "VARCHAR(100)" [not null]
-  description TEXT
-  event_date DATE [not null]
-  start_time TIME [not null]
-  location "VARCHAR(100)" [not null]
-  image_path "VARCHAR(255)" [null, note: 'Photo on the Cook with us carousel']
+Table news_tags [headercolor: #F0D08C, note: 'Labels on the Culinary trends cards. The icon belongs to the tag, not the article (3NF).'] {
+  tag_id "TINYINT UNSIGNED" [pk, increment]
+  name "VARCHAR(30)" [not null, unique, note: 'e.g. "Seasonal", "Zero waste"']
+  icon "VARCHAR(40)" [not null, note: 'Bootstrap Icons class, e.g. "bi-calendar3"']
 }
 
 Table news_articles [headercolor: #F0D08C, note: 'Culinary trends carousel on the homepage'] {
   news_id "INT UNSIGNED" [pk, increment]
-  author_member_id "INT UNSIGNED" [null, note: 'Team member who wrote the article']
+  author_member_id "INT UNSIGNED" [null, note: 'Team member who wrote it']
+  tag_id "TINYINT UNSIGNED" [not null]
   title "VARCHAR(120)" [not null]
-  tag "VARCHAR(30)" [not null, note: 'Card label, e.g. Seasonal, Technique']
-  icon "VARCHAR(40)" [null, note: 'Bootstrap Icons class for the tag, e.g. bi-calendar3']
   summary "VARCHAR(300)" [not null]
-  body TEXT
+  body TEXT [null]
   image_path "VARCHAR(255)" [null]
-  image_alt "VARCHAR(255)" [null, note: 'Required when image_path is set']
+  image_alt "VARCHAR(255)" [null, note: 'Set whenever image_path is set']
   published_on DATE [not null]
 }
 
-// ---------- Relationships (22) ----------
+// ---------- 5. Events (2 tables) ----------
+Table events [headercolor: #5C7A3A, note: 'Cook with us carousel on the homepage'] {
+  event_id "INT UNSIGNED" [pk, increment]
+  host_member_id "INT UNSIGNED" [null, note: 'Team member who runs the class']
+  cuisine_id "TINYINT UNSIGNED" [null, note: 'Cuisine the class cooks from']
+  title "VARCHAR(100)" [not null]
+  title_it "VARCHAR(100)" [not null]
+  description TEXT [null]
+  event_date DATE [not null]
+  start_time TIME [not null]
+  location "VARCHAR(100)" [not null]
+  capacity "SMALLINT UNSIGNED" [null, note: 'Seats; NULL = no limit (online classes)']
+  image_path "VARCHAR(255)" [null]
+}
+
+Table event_bookings [headercolor: #5C7A3A, note: '"Save my seat". Seats left = capacity - COUNT(*) here.'] {
+  booking_id "INT UNSIGNED" [pk, increment]
+  event_id "INT UNSIGNED" [not null]
+  user_id "INT UNSIGNED" [not null]
+  booked_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (event_id, user_id) [unique, note: 'One seat per member per event']
+  }
+}
+
+// ---------- 6. Culinary & educational resources (4 tables) ----------
+// resources holds what every resource shares. kind says which table holds
+// the rest, 1-to-1 on resource_id: video -> resource_videos;
+// recipe_card, guide, infographic -> resource_files.
+Table resources [headercolor: #7A4E8C, note: 'Shared part of every item on the two resources pages; kind says which table holds the rest'] {
+  resource_id "INT UNSIGNED" [pk, increment]
+  recipe_id "INT UNSIGNED" [null, note: 'Recipe cards: the recipe printed. Videos: the "Cook it next" recipe']
+  category resource_category [not null, note: 'Which page lists it: Culinary or Educational Resources']
+  kind resource_kind [not null, note: 'video -> resource_videos; recipe_card, guide, infographic -> resource_files']
+  title "VARCHAR(120)" [not null]
+  title_it "VARCHAR(120)" [null, note: 'Italian subtitle under a video title']
+  description TEXT [null]
+}
+
+Table resource_files [headercolor: #7A4E8C, note: 'Downloadable PDF of a recipe card, guide or infographic'] {
+  resource_id "INT UNSIGNED" [pk, note: 'Same id as the resources row (1-to-1)']
+  file_path "VARCHAR(255)" [not null, unique, note: 'The type shown ("PDF") is read from the extension, not stored (3NF)']
+  file_size_kb "INT UNSIGNED" [not null]
+}
+
+Table resource_videos [headercolor: #7A4E8C, note: 'Technique and renewable-energy videos'] {
+  resource_id "INT UNSIGNED" [pk, note: 'Same id as the resources row (1-to-1)']
+  video_url "VARCHAR(255)" [not null, note: 'YouTube watch URL']
+  video_channel "VARCHAR(80)" [not null, note: 'Who made it (credited on the page)']
+  duration_seconds "SMALLINT UNSIGNED" [not null, note: 'Shown as m:ss, e.g. 264 -> 4:24']
+  thumbnail_path "VARCHAR(255)" [null, note: 'Local copy, so nothing loads from YouTube before Play']
+  skill "VARCHAR(40)" [null, note: 'Technique or topic taught, e.g. Emulsion']
+}
+
+Table resource_downloads [headercolor: #7A4E8C, note: 'One row per download. Only resources with a file can be downloaded. Download counts are COUNT(*) here.'] {
+  download_id "BIGINT UNSIGNED" [pk, increment]
+  resource_id "INT UNSIGNED" [not null]
+  user_id "INT UNSIGNED" [null, note: 'NULL for visitors who are not logged in']
+  downloaded_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+// ---------- 7. Contact (3 tables) ----------
+// contact_messages holds what every Contact Us message shares. Two of the
+// three reasons add their own details, 1-to-1 on message_id:
+//   recipe_request -> recipe_requests, feedback -> feedback (enquiry adds nothing).
+Table contact_messages [headercolor: #8A8A8A, note: 'Every Contact Us message: enquiries, recipe requests and feedback'] {
+  message_id "INT UNSIGNED" [pk, increment]
+  user_id "INT UNSIGNED" [null, note: 'NULL for visitors who are not logged in']
+  name "VARCHAR(80)" [not null, note: 'As typed on the form']
+  email "VARCHAR(255)" [not null, note: 'Reply-to address as typed. Can differ from the account email, so it is not a copy of users.email.']
+  reason contact_reason [not null, note: 'Says which table, if any, holds the extra details']
+  subject "VARCHAR(120)" [not null]
+  message TEXT [not null]
+  status message_status [not null, default: 'new', note: 'Set to replied by an admin']
+  created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table recipe_requests [headercolor: #8A8A8A, note: 'Recipe requests: the dish a visitor would like us to publish'] {
+  message_id "INT UNSIGNED" [pk, note: 'Same id as the contact_messages row (1-to-1)']
+  dish_name "VARCHAR(100)" [not null, note: 'e.g. "Pasta e fagioli"']
+  dish_cuisine_id "TINYINT UNSIGNED" [null, note: 'NULL when the visitor picks "Not sure"']
+}
+
+Table feedback [headercolor: #8A8A8A, note: 'Feedback about the site: the star rating left on the Contact Us form'] {
+  message_id "INT UNSIGNED" [pk, note: 'Same id as the contact_messages row (1-to-1)']
+  rating "TINYINT UNSIGNED" [not null, note: '1 to 5 stars. CHECK (rating BETWEEN 1 AND 5)']
+}
+
+// ---------- Relationships (41) ----------
 // ">" means many-to-one: the left side is the "many" side with the foreign key.
 // "-" means one-to-one.
 
-// Accounts
+// 1. Accounts (2)
 Ref: password_resets.user_id > users.user_id [delete: cascade]
 Ref: login_attempts.user_id > users.user_id [delete: set null]
-Ref: contact_messages.user_id > users.user_id [delete: set null]
 
-// Recipes
-Ref: recipes.region_id > regions.region_id
+// 2. Recipes (12)
+Ref: recipes.cuisine_id > cuisines.cuisine_id
+Ref: recipes.course_id > courses.course_id
+Ref: recipes.difficulty_id > difficulty_levels.difficulty_id
 Ref: recipe_ingredients.recipe_id > recipes.recipe_id [delete: cascade]
+Ref: recipe_ingredients.ingredient_id > ingredients.ingredient_id
+Ref: recipe_ingredients.metric_unit_id > units.unit_id
+Ref: recipe_ingredients.us_unit_id > units.unit_id
 Ref: recipe_steps.recipe_id > recipes.recipe_id [delete: cascade]
-Ref: recipe_dietary.recipe_id > recipes.recipe_id [delete: cascade]
-Ref: recipe_dietary.dietary_id > dietary_tags.dietary_id
+Ref: recipe_dietary_preferences.recipe_id > recipes.recipe_id [delete: cascade]
+Ref: recipe_dietary_preferences.dietary_id > dietary_preferences.dietary_id
+Ref: saved_recipes.user_id > users.user_id [delete: cascade]
+Ref: saved_recipes.recipe_id > recipes.recipe_id [delete: cascade]
 
-// Community
+// 3. Community Cookbook (11)
 Ref: community_posts.user_id > users.user_id
-Ref: community_posts.region_id > regions.region_id
+Ref: community_posts.cuisine_id > cuisines.cuisine_id
+Ref: community_recipes.post_id - community_posts.post_id [delete: cascade]
+Ref: community_recipe_ingredients.post_id > community_recipes.post_id [delete: cascade]
+Ref: community_recipe_steps.post_id > community_recipes.post_id [delete: cascade]
+Ref: cooking_tips.post_id - community_posts.post_id [delete: cascade]
+Ref: culinary_stories.post_id - community_posts.post_id [delete: cascade]
 Ref: comments.post_id > community_posts.post_id [delete: cascade]
 Ref: comments.user_id > users.user_id
 Ref: post_likes.user_id > users.user_id [delete: cascade]
 Ref: post_likes.post_id > community_posts.post_id [delete: cascade]
-Ref: challenge_entries.challenge_id > challenges.challenge_id
-Ref: challenge_entries.post_id - community_posts.post_id [delete: cascade]
 
-// Contact & content
-Ref: contact_messages.dish_region_id > regions.region_id [delete: set null]
+// 4. Team & news (3)
 Ref: team_members.favourite_recipe_id > recipes.recipe_id [delete: set null]
-Ref: resources.recipe_id > recipes.recipe_id [delete: set null]
-Ref: events.host_member_id > team_members.member_id [delete: set null]
-Ref: events.region_id > regions.region_id [delete: set null]
 Ref: news_articles.author_member_id > team_members.member_id [delete: set null]
+Ref: news_articles.tag_id > news_tags.tag_id
+
+// 5. Events (4)
+Ref: events.host_member_id > team_members.member_id [delete: set null]
+Ref: events.cuisine_id > cuisines.cuisine_id [delete: set null]
+Ref: event_bookings.event_id > events.event_id [delete: cascade]
+Ref: event_bookings.user_id > users.user_id [delete: cascade]
+
+// 6. Resources (5)
+Ref: resources.recipe_id > recipes.recipe_id [delete: set null]
+Ref: resource_files.resource_id - resources.resource_id [delete: cascade]
+Ref: resource_videos.resource_id - resources.resource_id [delete: cascade]
+Ref: resource_downloads.resource_id > resource_files.resource_id [delete: cascade]
+Ref: resource_downloads.user_id > users.user_id [delete: set null]
+
+// 7. Contact (4)
+Ref: contact_messages.user_id > users.user_id [delete: set null]
+Ref: recipe_requests.message_id - contact_messages.message_id [delete: cascade]
+Ref: recipe_requests.dish_cuisine_id > cuisines.cuisine_id [delete: set null]
+Ref: feedback.message_id - contact_messages.message_id [delete: cascade]

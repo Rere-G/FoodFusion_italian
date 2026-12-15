@@ -6,7 +6,7 @@
    1. Design tokens        6. Map section       11. Footer
    2. Base and focus       7. Cook along        12. Cookie banner
    3. Buttons              8. Postcards         13. Join modal and forms
-   4. Shared pieces        9. Challenge         14. Reduced motion
+   4. Shared pieces        9. Like button       14. Reduced motion
    5. Header and hero     10. Events and news
    15. Nav dropdown and page headers   18. Recipe collection and recipe page
    16. Carousels and sharing           19. Community
@@ -21,7 +21,7 @@
   --ff-piscine: #93B6CE;  /* hero, calm sections */
   --ff-sable:   #F0D08C;  /* highlights, story band */
   --ff-chili:   #D24E1A;  /* DECORATIVE ONLY: stripes, checks, map fill */
-  --ff-melon:   #F68D40;  /* challenge ticket */
+  --ff-melon:   #F68D40;  /* download tickets, warm accents */
   --ff-cream:   #FFF8EE;  /* page background */
   --ff-navy:    #1F3546;  /* text, borders, footer */
   --ff-red:     #B23E10;  /* buttons and small accent text (passes contrast) */
@@ -271,7 +271,9 @@ img { max-width: 100%; height: auto; }
 }
 
 .navbar-toggler { border: 2px solid var(--ff-navy); min-width: 48px; min-height: 44px; }
-.header-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 0; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; }
+.header-member { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ff-navy); }
+.header-member i { font-size: 1.3rem; color: var(--ff-marine); }
 
 .hero {
   position: relative;
@@ -828,78 +830,7 @@ img { max-width: 100%; height: auto; }
 .postcard__by { margin: auto 0 0; font-size: 1rem; }
 
 
-/* 9. CHALLENGE -------------------------------------------------------- */
-/* A ticket: two half-circle notches cut from the sides with a CSS mask */
-.ticket {
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--ff-melon);
-  border: 3px solid var(--ff-navy);
-  border-radius: 18px;
-  -webkit-mask:
-    radial-gradient(circle 22px at 0 50%, transparent 21px, #000 22px) left / 51% 100% no-repeat,
-    radial-gradient(circle 22px at 100% 50%, transparent 21px, #000 22px) right / 51% 100% no-repeat;
-          mask:
-    radial-gradient(circle 22px at 0 50%, transparent 21px, #000 22px) left / 51% 100% no-repeat,
-    radial-gradient(circle 22px at 100% 50%, transparent 21px, #000 22px) right / 51% 100% no-repeat;
-}
-.ticket__main { flex: 1 1 560px; min-width: 0; padding: 44px 48px; }
-.ticket__stub {
-  flex: 0 1 300px;
-  min-width: 240px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-  padding: 44px 40px;
-  border-left: 3px dashed var(--ff-navy);
-}
-.ticket__label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
-.ticket__day { font-family: var(--ff-display); font-size: 4rem; line-height: 1; margin: 0; }
-.ticket__month { font-size: 1.375rem; font-weight: 700; margin: 0; }
-.ticket ol { margin: 22px 0 0; padding-left: 24px; font-size: 1.125rem; }
-
-@media (max-width: 767.98px) {
-  .ticket__main { padding: 32px 36px; }
-  .ticket__stub { flex-basis: 100%; border-left: 0; border-top: 3px dashed var(--ff-navy); padding: 28px 36px; }
-}
-
-.entry-grid {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 28px;
-}
-.entry {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 2px solid var(--ff-navy);
-  border-radius: 20px;
-  background: var(--ff-white);
-}
-.entry .photo-placeholder { position: relative; aspect-ratio: 4 / 3; }
-.entry__body { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; padding: 18px 20px 20px; }
-.entry__title { font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin: 0; }
-.entry__title a { text-decoration: none; }
-
-.badge-leading {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--ff-radius-pill);
-  background: var(--ff-navy);
-  color: var(--ff-sable);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
+/* 9. LIKE BUTTON (community posts) ------------------------------------ */
 .like-btn {
   display: inline-flex;
   align-items: center;
@@ -1082,23 +1013,30 @@ img { max-width: 100%; height: auto; }
 
 
 /* 13. JOIN MODAL AND FORMS -------------------------------------------- */
+/* The pop-up uses the same two panels as the auth pages (section 31) */
 .join-modal .modal-content {
   position: relative;
   overflow: hidden;
-  border: 0;
+  border: 3px solid var(--ff-navy);
   border-radius: var(--ff-radius-card);
   background: var(--ff-cream);
+  box-shadow: 10px 10px 0 var(--ff-navy);
 }
-.join-modal__stripes {
-  height: 18px;
-  background: repeating-linear-gradient(90deg, var(--ff-chili) 0 32px, var(--ff-cream) 32px 64px);
+.join-modal__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.join-modal__intro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 36px 30px 76px;         /* room for the tile strip at the bottom */
+  background: var(--ff-marine);
+  color: var(--ff-cream);
 }
-.join-modal .modal-body { padding: 22px 32px 32px; }
+.join-modal__main { padding: 36px 36px 30px; }
 .join-modal__close {
   position: absolute;
-  z-index: 2;            /* sit above .modal-body, which Bootstrap gives position: relative */
-  top: 30px;
-  right: 18px;
+  z-index: 2;
+  top: 14px;
+  right: 14px;
   width: 44px;
   height: 44px;
   border: 0;
@@ -1107,13 +1045,24 @@ img { max-width: 100%; height: auto; }
   color: var(--ff-navy);
   cursor: pointer;
 }
+.join-modal__close:hover { background: var(--ff-navy); color: var(--ff-cream); }
 .join-modal__title {
   font-family: var(--ff-display);
   font-weight: 400;
   font-size: 2.4rem;
   line-height: 1.05;
   margin: 0;
-  padding-right: 52px;          /* keep clear of the close button */
+}
+.join-modal__lead { margin: 18px 0 10px; }
+.join-modal__switch { margin: 16px 0 0; text-align: center; }
+
+/* Phones: the marine panel becomes a short banner; the list is dropped to save room */
+@media (max-width: 767.98px) {
+  .join-modal__grid { grid-template-columns: minmax(0, 1fr); }
+  .join-modal__intro { padding: 24px 70px 24px 22px; }   /* clear of the close button */
+  .join-modal__title { font-size: 1.9rem; }
+  .join-modal__lead, .join-modal__intro .auth-perks, .join-modal__intro .auth-card__tiles { display: none; }
+  .join-modal__main { padding: 24px 22px; }
 }
 
 .ff-field { display: flex; flex-direction: column; gap: 6px; }
@@ -1499,6 +1448,8 @@ img { max-width: 100%; height: auto; }
 .results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; }
 .results-bar__count { margin: 0; font-size: 1.125rem; font-weight: 700; }
 .results-bar .ff-field { flex-direction: row; align-items: center; gap: 10px; }
+.results-bar .ff-field { max-width: 100%; }
+.results-bar .ff-field select { flex: 1 1 auto; min-width: 0; }   /* the Sort by list may shrink on 320px phones */
 
 /* ---------- Il ricettario: the Recipe collection page ----------------- */
 /* Faint tablecloth checks behind the whole section */
@@ -1702,23 +1653,179 @@ img { max-width: 100%; height: auto; }
 .feed-toolbar__chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .feed { display: flex; flex-direction: column; gap: 24px; }
 
+/* Feed posts. Each type looks like a piece of Italian kitchen paper:
+ *   .post--story   a "Saluti da ..." postcard: tricolore airmail border,
+ *                  a stamp and a postmark, the story in handwriting-style serif
+ *   .post--recipe  a family recipe card with a red checked tablecloth edge
+ *   .post--tip     a lemon-yellow note held on with blue tape
+ * The photo (when there is one) sits beside the text; on phones, above it.
+ */
 .post {
-  padding: 26px 28px;
-  border: 2px solid var(--ff-navy);
-  border-radius: var(--ff-radius-card);
-  background: var(--ff-white);
+  position: relative;
   scroll-margin-top: 24px;
+  transform: rotate(var(--tilt, 0deg));
 }
-.post:target { box-shadow: 0 0 0 4px var(--ff-sable), 8px 8px 0 var(--ff-red); }
-.post__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.post__region { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--ff-red); }
-.post__title { font-family: var(--ff-display); font-weight: 400; font-size: clamp(1.6rem, 2.6vw, 2rem); line-height: 1.1; margin: 14px 0 0; }
-.post__meta { margin: 6px 0 0; font-size: 0.9375rem; }
+.post__paper {
+  position: relative;
+  padding: 30px 30px 24px;
+  border: 2px solid var(--ff-navy);
+  border-radius: 10px;
+  background: var(--ff-white);
+  box-shadow: 8px 8px 0 var(--ff-navy);
+}
+.post:target .post__paper { box-shadow: 0 0 0 4px var(--ff-sable), 8px 8px 0 var(--ff-red); }
+
+.post__main { display: grid; gap: 22px; }
+@media (min-width: 768px) {
+  .post--has-photo .post__main { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 30px; align-items: start; }
+}
+
+.post__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 14px; }
+.post__kind { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.post__kind-it { font-family: var(--ff-italian); font-style: italic; font-size: 1.45rem; line-height: 1.1; color: var(--ff-red); }
+.post__kind-en { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.post__region { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--ff-navy); }
+.post__region span { font-family: var(--ff-italian); font-style: italic; font-weight: 400; font-size: 1.05rem; color: var(--ff-red); }
+.post__title { font-family: var(--ff-display); font-weight: 400; font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.1; margin: 12px 0 0; }
+.post__author { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 0.9375rem; }
+.post__avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 2px solid var(--ff-navy);
+  font-family: var(--ff-display); font-size: 1.15rem; line-height: 1;
+  color: var(--ff-cream); background: var(--ff-marine);
+}
+.post__avatar--centre  { background: var(--ff-leaf); }
+.post__avatar--south   { background: var(--ff-red); }
+.post__avatar--islands { background: var(--ff-melon); color: var(--ff-navy); }
+.post__date { white-space: nowrap; }
 .post__body { margin: 14px 0 0; font-size: 1.0625rem; }
-.post__recipe { margin-top: 16px; padding: 14px 18px; border-radius: 16px; background: var(--ff-cream); }
+
+/* Photo: shared frame, shaped per type below */
+.post__photo { margin: 0; }
+.post__photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ff-photo); }
+
+/* Recipe facts as little typewriter labels */
+.post__facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.post__facts li {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border: 1.5px dashed var(--ff-navy); border-radius: 6px;
+  font-family: var(--ff-typewriter); font-size: 0.9375rem; font-weight: 700;
+  background: var(--ff-cream);
+}
+.post__recipe { margin-top: 16px; padding: 14px 18px; border: 2px solid var(--ff-navy); border-radius: 12px; background: var(--ff-cream); }
 .post__recipe summary { min-height: 32px; font-weight: 700; cursor: pointer; }
+.post__recipe-it { margin-left: 6px; font-family: var(--ff-italian); font-style: italic; font-weight: 400; font-size: 1.1rem; color: var(--ff-red); }
+.post__recipe-heading { margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
+.post__recipe-heading span { margin-left: 4px; font-family: var(--ff-italian); font-style: italic; font-weight: 400; font-size: 1.05rem; color: var(--ff-red); }
 .post__recipe ul, .post__recipe ol { margin: 0; padding-left: 22px; }
-.post__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--ff-piscine); }
+.post__recipe li + li { margin-top: 4px; }
+
+.post__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 2px dotted var(--ff-navy); }
+.post .comments { background: rgba(255, 255, 255, 0.75); border: 1.5px solid var(--ff-navy); }
+
+/* --- Story: postcard ------------------------------------------------- */
+.post--story .post__paper {
+  border: 10px solid transparent;          /* the airmail stripes show through here */
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--ff-cream), var(--ff-cream)) padding-box,
+    repeating-linear-gradient(-45deg,
+      var(--ff-red) 0 14px, var(--ff-white) 14px 21px,
+      var(--ff-leaf) 21px 35px, var(--ff-white) 35px 42px) border-box;
+  box-shadow: 0 0 0 2px var(--ff-navy), 8px 8px 0 2px var(--ff-shadow);
+}
+.post--story .post__photo {
+  padding: 10px 10px 34px;
+  background: var(--ff-white);
+  border: 1.5px solid #D9CBB3;
+  box-shadow: 4px 6px 0 rgba(31, 53, 70, 0.18);
+  transform: rotate(-2deg);
+}
+.post--story .post__content { position: relative; }
+@media (min-width: 768px) {
+  /* the "back" of the postcard: a dashed line between photo and message */
+  .post--story.post--has-photo .post__content { padding-left: 30px; border-left: 2px dashed rgba(31, 53, 70, 0.35); }
+}
+.post__greeting { margin: 14px 0 0; font-family: var(--ff-italian); font-style: italic; font-size: 1.6rem; line-height: 1.1; }
+.post--story .post__title { margin-top: 4px; }
+.post--story .post__body { font-family: var(--ff-italian); font-style: italic; font-size: 1.45rem; line-height: 1.35; }
+
+/* Stamp with a perforated edge, and a round postmark stamped over it */
+/* floats inside the text column (not beside the grid, which would squeeze it) */
+.post__franking { position: relative; float: right; width: 140px; height: 100px; margin: -8px -8px 6px 14px; }
+.post-stamp {
+  position: absolute; top: 0; right: 0;
+  padding: 5px;
+  background: radial-gradient(circle at 5px 5px, transparent 3px, var(--ff-white) 3.5px) -5px -5px / 10px 10px;
+  filter: drop-shadow(1px 2px 0 rgba(31, 53, 70, 0.3));
+  transform: rotate(4deg);
+}
+.post-stamp__inner {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 64px; height: 76px;
+  border: 2px solid var(--ff-red);
+  background: var(--ff-sable);
+  color: var(--ff-red);
+}
+.post-stamp__inner small { font-family: var(--ff-italian); font-style: italic; font-size: 0.85rem; line-height: 1; color: var(--ff-navy); }
+.post-postmark {
+  position: absolute; top: 24px; left: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 74px; height: 74px; border-radius: 50%;
+  border: 2px solid rgba(31, 53, 70, 0.55);
+  outline: 1px solid rgba(31, 53, 70, 0.4); outline-offset: 3px;
+  font-family: var(--ff-typewriter); line-height: 1.05; text-transform: uppercase; color: rgba(31, 53, 70, 0.75);
+  transform: rotate(-14deg);
+}
+.post-postmark small { font-size: 0.6rem; letter-spacing: 0.06em; }
+.post-postmark strong { font-size: 0.8rem; }
+
+/* --- Recipe: family recipe card on a checked tablecloth ---------------- */
+.post--recipe .post__paper { padding-top: 46px; overflow: hidden; }
+.post--recipe .post__paper::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 20px;
+  border-bottom: 2px solid var(--ff-navy);
+  background:
+    repeating-linear-gradient(90deg, rgba(178, 62, 16, 0.55) 0 10px, transparent 10px 20px),
+    repeating-linear-gradient(0deg, rgba(178, 62, 16, 0.55) 0 10px, transparent 10px 20px),
+    var(--ff-cream);
+}
+.post--recipe .post__photo img { aspect-ratio: 4 / 5; border: 2px solid var(--ff-navy); border-radius: 999px 999px 14px 14px; }
+.post--recipe .post__photo { box-shadow: none; }
+
+/* --- Tip: lemon note with tape ---------------------------------------- */
+.post--tip .post__paper {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 31px, rgba(58, 90, 114, 0.14) 31px 32px),
+    #FFF3C9;
+  box-shadow: 8px 8px 0 var(--ff-shadow);
+}
+.post--tip .post__paper::before {
+  content: ""; position: absolute; top: -14px; left: 50%; width: 130px; height: 28px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: repeating-linear-gradient(45deg, rgba(147, 182, 206, 0.85) 0 8px, rgba(220, 232, 240, 0.85) 8px 16px);
+  border-inline: 2px dashed rgba(255, 255, 255, 0.7);
+}
+.post__lemon { position: absolute; right: 18px; bottom: 18px; width: 64px; height: auto; opacity: 0.9; transform: rotate(12deg); pointer-events: none; }
+.post--tip .post__actions { padding-right: 70px; }
+.post--tip .post__photo img { border: 2px solid var(--ff-navy); border-radius: 12px; }
+
+@media (max-width: 575.98px) {
+  .post { transform: none; }                       /* straight on small screens */
+  .post__paper { padding: 24px 18px 20px; box-shadow: 5px 5px 0 var(--ff-navy); }
+  .post--story .post__paper { box-shadow: 0 0 0 2px var(--ff-navy), 5px 5px 0 2px var(--ff-shadow); }
+  .post--tip .post__paper { box-shadow: 5px 5px 0 var(--ff-shadow); }
+  .post--recipe .post__paper { padding-top: 40px; }
+  .post__franking { transform: scale(0.85); transform-origin: top right; margin-bottom: 0; }
+  .post--story .post__body { font-size: 1.3rem; }
+}
+
+/* Photo preview in the share form */
+.photo-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 12px 0 0; }
+.photo-preview[hidden] { display: none; }
+.photo-preview img { width: 140px; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--ff-navy); border-radius: 10px; background: var(--ff-white); }
+.photo-preview figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 0.9375rem; }
 .comment-toggle {
   display: inline-flex;
   align-items: center;
@@ -1920,7 +2027,7 @@ img { max-width: 100%; height: auto; }
   padding: 5px 14px; border: 2px solid var(--ff-sable); border-radius: var(--ff-radius-pill);
   color: var(--ff-sable); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
 }
-.tv-studio { display: grid; gap: 40px; align-items: start; }
+.tv-studio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }   /* minmax(0, 1fr): the column may shrink below its content, so phones get no sideways scroll */
 @media (min-width: 992px) { .tv-studio { grid-template-columns: minmax(0, 1fr) 400px; gap: 44px; } }
 
 /* The set: antenna, body, feet */
@@ -2030,9 +2137,9 @@ img { max-width: 100%; height: auto; }
   font-family: var(--ff-typewriter); font-size: 1.25rem; font-weight: 700; text-align: center;
 }
 @media (max-width: 767.98px) {
-  .tv-set__body { grid-template-columns: 1fr; gap: 14px; padding: 14px; border-radius: 26px; box-shadow: 6px 6px 0 var(--ff-navy); }
+  .tv-set__body { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; border-radius: 26px; box-shadow: 6px 6px 0 var(--ff-navy); }
   .tv-set__screen { border-radius: 20px / 18px; }
-  .tv-set__panel { flex-direction: row; padding: 0 4px; }
+  .tv-set__panel { flex-direction: row; flex-wrap: wrap; padding: 0 4px; }
   .tv-set__knob { width: 40px; height: 40px; }
   .tv-set__knob--small { width: 32px; height: 32px; }
   .tv-set__grille { width: 54px; height: 30px; }
@@ -2161,8 +2268,7 @@ img { max-width: 100%; height: auto; }
 .table-scroll { overflow-x: auto; }
 .consent-box { margin-top: 18px; padding: 22px; border: 2px solid var(--ff-navy); border-radius: var(--ff-radius-card); background: var(--ff-sable); }
 
-.auth-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-@media (max-width: 991.98px) { .auth-wrap { grid-template-columns: minmax(0, 1fr); } }
+/* (The log in and sign up layout itself is section 31.) */
 .auth-alert { display: flex; gap: 14px; align-items: flex-start; margin-top: 18px; padding: 16px 18px; border: 2px solid var(--ff-red); border-radius: 14px; background: var(--ff-white); }
 .auth-alert[hidden] { display: none; }
 .auth-alert i { font-size: 1.4rem; color: var(--ff-red); }
@@ -2188,3 +2294,323 @@ img { max-width: 100%; height: auto; }
   .tv-screen__poster:hover img, .tv-screen__poster:focus-visible img { transform: none; }
   .recipe-card:hover, .download-card:hover, .recipe-card:hover .recipe-card__photo img { transform: none; }
 }
+
+
+/* 30. DROPDOWNS: the "menu card" select --------------------------------
+   Closed (every browser): a white ticket with a hard navy shadow that
+   turns red on hover, like the site's buttons, and a lemon chevron badge.
+   Open (browsers with customizable <select>, Chrome and Edge 135+): the
+   list becomes a cream menu card with a gingham strip, dotted lines between
+   dishes and the chosen one in navy with a tick. Other browsers keep their
+   own list, which is still fully keyboard and screen reader accessible.
+------------------------------------------------------------------------ */
+.ff-field select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 48px;
+  padding: 0 52px 0 16px;
+  border: 2px solid var(--ff-navy);
+  border-radius: 14px;
+  background: var(--ff-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='12' fill='%23F2C84B' stroke='%231F3546' stroke-width='2'/%3E%3Cpath d='M9 12l5 5 5-5' fill='none' stroke='%231F3546' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 28px 28px;
+  box-shadow: 3px 3px 0 var(--ff-navy);
+  color: var(--ff-navy);
+  font-weight: 600;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, translate 0.15s ease;
+}
+.ff-field select:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ff-red); }
+.ff-field select:focus-visible { outline: 3px solid var(--ff-navy); outline-offset: 4px; }
+.ff-field select[aria-invalid="true"] { border-color: var(--ff-red); box-shadow: 3px 3px 0 var(--ff-red); }
+
+/* Italian (or English) note in brackets after an option, e.g. "The North (Il Nord)" */
+.opt-note { font-family: var(--ff-italian); font-style: italic; font-weight: 400; font-size: 1.1em; color: var(--ff-red); }
+
+@supports (appearance: base-select) {
+  .ff-field select,
+  .ff-field select::picker(select) { appearance: base-select; }
+
+  .ff-field select { display: flex; align-items: center; gap: 10px; padding-right: 10px; background-image: none; }
+  /* <button><selectedcontent> copies the chosen option, italic note included */
+  .ff-field select > button { display: contents; }
+  .ff-field select selectedcontent { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ff-field select:open { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ff-red); }
+
+  /* The chevron badge turns over when the list is open */
+  .ff-field select::picker-icon {
+    content: "";
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='12' fill='%23F2C84B' stroke='%231F3546' stroke-width='2'/%3E%3Cpath d='M9 12l5 5 5-5' fill='none' stroke='%231F3546' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 0.2s ease;
+  }
+  .ff-field select:open::picker-icon { rotate: 180deg; }
+
+  /* The open list: a small menu card */
+  .ff-field select::picker(select) {
+    min-inline-size: max(anchor-size(self-inline), 200px);
+    margin-block: 10px;
+    padding: 20px 6px 6px;
+    border: 2px solid var(--ff-navy);
+    border-radius: 16px;
+    background:
+      linear-gradient(var(--ff-navy), var(--ff-navy)) 0 12px / 100% 2px no-repeat,
+      linear-gradient(90deg, rgba(210, 78, 26, 0.55) 50%, transparent 50%) 0 0 / 12px 12px repeat-x,
+      linear-gradient(rgba(210, 78, 26, 0.55) 50%, var(--ff-cream) 50%) 0 0 / 12px 12px repeat-x,
+      var(--ff-cream);
+    box-shadow: 6px 6px 0 var(--ff-red);
+    opacity: 0;
+    translate: 0 -6px;
+    transition: opacity 0.18s ease, translate 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+  }
+  .ff-field select:open::picker(select) { opacity: 1; translate: 0 0; }
+  @starting-style {
+    .ff-field select:open::picker(select) { opacity: 0; translate: 0 -6px; }
+  }
+
+  .ff-field select option {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    color: var(--ff-navy);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  /* Dotted line between options, like a trattoria menu */
+  .ff-field select option + option {
+    margin-top: 3px;
+    background-image: radial-gradient(circle, rgba(31, 53, 70, 0.4) 1px, transparent 1.5px);
+    background-size: 6px 3px;
+    background-repeat: repeat-x;
+    background-position: 0 -1px;
+  }
+  .ff-field select option:hover,
+  .ff-field select option:focus-visible { background-color: var(--ff-sable); outline: none; }
+  .ff-field select option:focus-visible { box-shadow: inset 0 0 0 2px var(--ff-navy); }
+  .ff-field select option:checked { background-color: var(--ff-navy); color: var(--ff-cream); }
+  .ff-field select option:checked .opt-note { color: var(--ff-lemon); }
+  .ff-field select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    padding-left: 12px;
+    content: "\2713";
+    color: var(--ff-lemon);
+    font-weight: 800;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-field select,
+  .ff-field select::picker-icon,
+  .ff-field select::picker(select) { transition: none; }
+  .ff-field select:hover, .ff-field select:open { translate: none; }
+}
+
+
+/* 31. AUTH PAGES: log in and sign up ----------------------------------
+ * One two-panel card. Desktop: marine welcome panel on the left (intro on
+ * top, perks below), the form on the right. Below 992px it stacks:
+ * intro banner, then the form, then the perks with the tile strip.
+ * ------------------------------------------------------------------ */
+.auth-page {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 0 88px;
+  background: var(--ff-piscine);
+}
+/* The same soft sun circles as the page heroes */
+.auth-page::before,
+.auth-page::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 248, 238, 0.22);
+  pointer-events: none;
+}
+.auth-page::before { width: 560px; height: 560px; right: -160px; top: -240px; }
+.auth-page::after  { width: 300px; height: 300px; left: -110px; bottom: -120px; }
+.auth-page .container-xl { position: relative; z-index: 1; }
+.auth-page .crumbs { max-width: 1080px; margin: 0 auto 18px; }
+
+.auth-card {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "intro main"
+    "perks main";
+  max-width: 1080px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 3px solid var(--ff-navy);
+  border-radius: var(--ff-radius-card);
+  background: var(--ff-cream);
+  box-shadow: 12px 12px 0 var(--ff-navy);
+}
+
+/* Left panel, top: art, title, Italian line, one sentence */
+.auth-card__intro {
+  grid-area: intro;
+  padding: 40px 40px 8px;
+  background: var(--ff-marine);
+  color: var(--ff-cream);
+}
+.auth-card__art { width: 132px; margin-bottom: 8px; }
+.auth-card__art svg { display: block; width: 100%; height: auto; }
+.auth-card__title {
+  margin: 0;
+  font-family: var(--ff-display);
+  font-weight: 400;
+  font-size: clamp(2.3rem, 4vw, 3.1rem);
+  line-height: 1.02;
+}
+.auth-card__lead { margin: 14px 0 0; max-width: 36ch; font-size: 1.0625rem; }
+
+/* Left panel, bottom: three short points and the majolica tile strip */
+.auth-card__perks {
+  grid-area: perks;
+  position: relative;
+  padding: 28px 40px 100px;
+  background: var(--ff-marine);
+  color: var(--ff-cream);
+}
+.auth-card__perks-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+  padding-top: 22px;
+  border-top: 2px dashed rgba(255, 248, 238, 0.35);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.auth-perks { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.auth-perks li { display: flex; gap: 12px; align-items: center; }
+.auth-perks__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--ff-sable);
+  color: var(--ff-navy);
+  font-size: 1.05rem;
+}
+.auth-perks--compact { gap: 8px; }
+.auth-perks--compact .auth-perks__icon { width: 32px; height: 32px; font-size: 0.95rem; }
+.auth-card__tiles {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 56px;
+  border-top: 3px solid var(--ff-navy);
+  background:
+    radial-gradient(circle at 50% 50%, var(--ff-lemon) 0 7px, transparent 7.5px),
+    radial-gradient(circle at 50% 50%, transparent 0 15px, var(--ff-marine) 15.5px 18px, transparent 18.5px),
+    conic-gradient(from 45deg at 50% 50%, var(--ff-cream) 0 25%, #DCE8F0 0 50%, var(--ff-cream) 0 75%, #DCE8F0 0);
+  background-size: 56px 56px;
+}
+
+/* Right panel: the form */
+.auth-card__main {
+  grid-area: main;
+  align-self: center;
+  padding: clamp(28px, 4.4vw, 56px);
+}
+.auth-card__heading {
+  margin: 0;
+  font-family: var(--ff-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  line-height: 1.05;
+}
+.auth-card__sub { margin: 6px 0 0; }
+
+.auth-fields { display: flex; flex-direction: column; gap: 18px; margin-top: 22px; }
+.auth-fields__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 14px; }
+.auth-label-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.auth-forgot { font-size: 0.9375rem; }
+
+/* An input with an icon on the left and, for passwords, a show/hide button on the right */
+.input-icon { position: relative; }
+.input-icon > i {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ff-marine);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+.ff-field .input-icon input { width: 100%; padding-left: 44px; }
+.ff-field .input-icon:has(.input-icon__toggle) input { padding-right: 54px; }
+.input-icon__toggle {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--ff-radius-pill);
+  background: transparent;
+  color: var(--ff-navy);
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.input-icon__toggle:hover { background: var(--ff-sable); }
+.input-icon__toggle:focus-visible { outline: 3px solid var(--ff-navy); outline-offset: 1px; }
+
+/* Live password checklist under the password field */
+.pw-checklist { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+.pw-checklist li { display: flex; gap: 6px; align-items: center; }
+.pw-checklist i { color: var(--ff-marine); }
+.pw-checklist li.is-met { color: var(--ff-leaf); font-weight: 600; }
+.pw-checklist li.is-met i { color: var(--ff-leaf); }
+
+/* "New to FoodFusion?" with a dotted rule each side */
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 28px 0 14px; font-size: 0.9375rem; font-weight: 600; }
+.auth-divider::before,
+.auth-divider::after { content: ""; flex: 1 1 0; border-top: 2px dotted var(--ff-marine); }
+
+/* Password reset panel under the log in form */
+.auth-reset { margin-top: 20px; padding: 20px 22px; border: 2px solid var(--ff-navy); border-radius: 16px; background: var(--ff-white); }
+.auth-reset__title { margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; }
+
+/* Tablets and phones: one column. The welcome panel is a short banner on top,
+   the perks and tile strip close the card at the bottom. */
+@media (max-width: 991.98px) {
+  .auth-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "intro" "main" "perks";
+    max-width: 640px;
+  }
+  .auth-page .crumbs { max-width: 640px; }
+  .auth-card__intro { position: relative; padding: 28px 120px 28px 28px; }
+  .auth-card__art { position: absolute; right: 16px; top: 50%; translate: 0 -50%; width: 96px; margin: 0; }
+  .auth-card__main { padding: 28px; }
+  .auth-card__perks { padding: 4px 28px 92px; }
+}
+@media (max-width: 575.98px) {
+  .auth-page { padding: 24px 0 64px; }
+  .auth-card { box-shadow: 6px 6px 0 var(--ff-navy); }
+  .auth-card__intro { padding: 22px 92px 22px 20px; }
+  .auth-card__art { right: 10px; width: 72px; }
+  .auth-card__title { font-size: 2rem; }
+  .auth-card__lead { font-size: 1rem; }
+  .auth-card__main { padding: 24px 20px; }
+  .auth-card__perks { padding: 4px 20px 88px; }
+  .auth-fields__pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* One-time message under the header, e.g. after signing up */
+.flash-bar { background: var(--ff-sable); border-bottom: 3px solid var(--ff-navy); }
+.flash-bar__inner { display: flex; gap: 12px; align-items: center; padding-block: 14px; font-weight: 600; }
+.flash-bar__inner i { font-size: 1.3rem; color: var(--ff-leaf); }

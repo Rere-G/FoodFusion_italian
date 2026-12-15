@@ -47,6 +47,7 @@ const COURSE_LABELS = { antipasto: 'Antipasto', primo: 'Primo', secondo: 'Second
 const COURSE_LABELS_EN = { antipasto: 'Starter', primo: 'First course', secondo: 'Main course', contorno: 'Side dish', dolce: 'Dessert' };
 const REGION_LABELS = { north: 'The North', centre: 'The Centre', south: 'The South', islands: 'The Islands' };
 const POST_TYPE_LABELS = { recipe: 'Recipe', tip: 'Tip', story: 'Story' };
+const TIP_TOPIC_LABELS = { technique: 'Technique', ingredients: 'Ingredients', storage: 'Storage', zero_waste: 'Zero waste', equipment: 'Equipment' };
 
 /* ['vegan', 'gluten_free'] -> "Vegan, Gluten-free" */
 function dietaryLabel(dietary) {
@@ -188,10 +189,11 @@ function setupJoinPrompt() {
   // Once the visitor has seen it (opened by them or by us), don't pop it up again this session.
   modalElement.addEventListener('shown.bs.modal', () => sessionSet(JOIN_PROMPT_KEY, 'yes'));
 
-  // Only the homepage opens it by itself.
-  // (data-page is printed on <body> by includes/header.php)
+  // Only the homepage opens it by itself, and never for a logged-in member.
+  // (data-page and data-member are printed on <body> by includes/header.php)
   const isHomepage = document.body.dataset.page === 'home';
-  if (!isHomepage || sessionGet(JOIN_PROMPT_KEY)) return;
+  const isMember = 'member' in document.body.dataset;
+  if (!isHomepage || isMember || sessionGet(JOIN_PROMPT_KEY)) return;
 
   setTimeout(() => {
     // Don't interrupt if another modal is already open or it was seen meanwhile.
@@ -301,7 +303,7 @@ function postcardHtml(post, tilt = '0deg') {
         : `<div class="photo-placeholder">Photo: ${escapeHtml(post.image_alt)}</div>`}
       <blockquote class="postcard__quote m-0">&ldquo;${escapeHtml(post.body)}&rdquo;</blockquote>
       <p class="postcard__by">
-        <strong>${escapeHtml(post.user_name)}</strong>, ${escapeHtml(post.area)}.
+        <strong>${escapeHtml(post.user_name)}</strong>${post.user_location ? `, ${escapeHtml(post.user_location)}` : ''}.
         <a class="fw-bold" href="community.php#post-${post.id}">${escapeHtml(post.title)}</a>
       </p>
     </article>`;

@@ -102,7 +102,11 @@ include 'includes/header.php';
         <p class="ff-italian ff-italian--lg ff-italian--sable">C'è posto per tutti a tavola.</p>
       </div>
       <div class="d-flex flex-wrap gap-3">
-        <button class="ff-btn ff-btn--sable ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Sign up now</button>
+        <?php if (current_user()): ?>
+          <a class="ff-btn ff-btn--sable ff-btn--lg" href="community.php#share">Share your recipe</a>
+        <?php else: ?>
+          <button class="ff-btn ff-btn--sable ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Sign up now</button>
+        <?php endif; ?>
         <a class="ff-btn ff-btn--outline-light ff-btn--lg" href="contact.php">Get in touch</a>
       </div>
     </div>

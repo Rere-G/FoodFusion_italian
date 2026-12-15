@@ -42,23 +42,25 @@ include 'includes/header.php';
             <div class="ff-field">
               <label for="filterRegion">Cuisine (region)</label>
               <select id="filterRegion" name="region">
+                <button><selectedcontent></selectedcontent></button>
                 <option value="">All regions</option>
-                <option value="north">The North (Il Nord)</option>
-                <option value="centre">The Centre (Il Centro)</option>
-                <option value="south">The South (Il Sud)</option>
-                <option value="islands">The Islands (Le Isole)</option>
+                <option value="north">The North <span class="opt-note">(Il Nord)</span></option>
+                <option value="centre">The Centre <span class="opt-note">(Il Centro)</span></option>
+                <option value="south">The South <span class="opt-note">(Il Sud)</span></option>
+                <option value="islands">The Islands <span class="opt-note">(Le Isole)</span></option>
               </select>
             </div>
 
             <div class="ff-field">
               <label for="filterCourse">Course</label>
               <select id="filterCourse" name="course">
+                <button><selectedcontent></selectedcontent></button>
                 <option value="">All courses</option>
-                <option value="antipasto">Antipasto (starter)</option>
-                <option value="primo">Primo (first course)</option>
-                <option value="secondo">Secondo (main course)</option>
-                <option value="contorno">Contorno (side dish)</option>
-                <option value="dolce">Dolce (dessert)</option>
+                <option value="antipasto">Antipasto <span class="opt-note">(starter)</span></option>
+                <option value="primo">Primo <span class="opt-note">(first course)</span></option>
+                <option value="secondo">Secondo <span class="opt-note">(main course)</span></option>
+                <option value="contorno">Contorno <span class="opt-note">(side dish)</span></option>
+                <option value="dolce">Dolce <span class="opt-note">(dessert)</span></option>
               </select>
             </div>
 
@@ -83,9 +85,10 @@ include 'includes/header.php';
             <div class="ff-field mt-3">
               <label for="filterTime">Ready in</label>
               <select id="filterTime" name="time">
+                <button><selectedcontent></selectedcontent></button>
                 <option value="">Any time</option>
-                <option value="30">30 minutes or less</option>
-                <option value="60">1 hour or less</option>
+                <option value="30">30 minutes or less <span class="opt-note">(in mezz’ora)</span></option>
+                <option value="60">1 hour or less <span class="opt-note">(in un’ora)</span></option>
               </select>
             </div>
 
@@ -105,9 +108,10 @@ include 'includes/header.php';
             <div class="ff-field">
               <label for="sortRecipes">Sort by</label>
               <select id="sortRecipes" name="sort" form="recipeFilters">
-                <option value="az">Name, A to Z</option>
-                <option value="quick">Quickest first</option>
-                <option value="easy">Easiest first</option>
+                <button><selectedcontent></selectedcontent></button>
+                <option value="az">Name, A to Z <span class="opt-note">(dalla A alla Z)</span></option>
+                <option value="quick">Quickest first <span class="opt-note">(i più veloci)</span></option>
+                <option value="easy">Easiest first <span class="opt-note">(i più facili)</span></option>
               </select>
             </div>
           </div>
@@ -139,7 +143,7 @@ include 'includes/header.php';
 
   <section class="ff-section ff-section--piscine family-cta" aria-labelledby="shareCta">
     <div class="container-xl">
-      <div class="row g-5 align-items-center">
+      <div class="row g-4 g-md-5 align-items-center">   <!-- g-5 is wider than the page padding on 320px phones -->
         <!-- A blank card from nonna's recipe box, waiting to be filled in -->
         <div class="col-md-6 col-lg-5">
           <div class="family-card" aria-hidden="true">

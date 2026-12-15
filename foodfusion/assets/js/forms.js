@@ -4,6 +4,7 @@
    HTML attributes describe the rules:
      required, type="email", minlength, maxlength, accept (files)
      data-rule="new-password"   at least 8 characters including a number
+     data-match="otherId"       must be the same as another field (confirm password)
      data-error-message="..."   a custom "this field is empty" message
    This file turns them into clear messages under each field, linked to
    the field with aria-describedby so screen readers read them out.
@@ -51,7 +52,11 @@ function getFieldError(input) {
 
   if (input.required && value === '') {
     if (input.dataset.errorMessage) return input.dataset.errorMessage;
-    return input.tagName === 'SELECT' ? `Choose ${label.toLowerCase()}.` : `Enter your ${label.toLowerCase()}.`;
+    // "Your first name" -> "Enter your first name." (not "your your"); "Region" -> "Choose a region."
+    const name = label.toLowerCase().replace(/^your\s+/, '');
+    return input.tagName === 'SELECT'
+      ? `Choose ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}.`
+      : `Enter your ${name}.`;
   }
   if (value === '') return '';
 
@@ -60,6 +65,11 @@ function getFieldError(input) {
   }
   if (input.dataset.rule === 'new-password' && (value.length < 8 || !/\d/.test(value))) {
     return 'Your password needs at least 8 characters, including a number.';
+  }
+  if (input.dataset.match) {
+    // Compare the raw values: spaces count in a password
+    const other = document.getElementById(input.dataset.match);
+    if (other && input.value !== other.value) return 'The two passwords do not match.';
   }
   if (input.minLength > 0 && value.length < input.minLength) {
     return `${label} needs at least ${input.minLength} characters (you have ${value.length}).`;
@@ -128,6 +138,12 @@ function setupValidatedForm(form, onValid) {
     // For a radio, the error lives on the first radio of its group
     const field = target.type === 'radio' ? form.querySelector(`input[name="${target.name}"]`) : target;
     if (field && field.getAttribute('aria-invalid') === 'true') showFieldError(field, getFieldError(field));
+
+    // Changing a password also re-checks the "type it again" field that copies it
+    if (target.id) {
+      const copy = form.querySelector(`[data-match="${target.id}"][aria-invalid="true"]`);
+      if (copy) showFieldError(copy, getFieldError(copy));
+    }
   }
 
   form.addEventListener('submit', event => {
@@ -153,16 +169,63 @@ function clearFormErrors(form) {
 }
 
 
-/* ---------- "Sign up now" form --------------------------------------- */
+/* ---------- Show / hide password buttons ------------------------------ */
+/*
+ * <button data-password-toggle="inputId" aria-label="Show password" aria-pressed="false">
+ * The label stays "Show password"; aria-pressed says whether it is shown.
+ */
+function setupPasswordToggles() {
+  document.querySelectorAll('[data-password-toggle]').forEach(button => {
+    const input = document.getElementById(button.dataset.passwordToggle);
+    if (!input) return;
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(show));
+      button.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  });
+}
+
+
+/* ---------- Live password checklist ----------------------------------- */
+/*
+ * <ul data-password-checklist="inputId"> with <li data-check="length|number">.
+ * Each line gets a tick as soon as the password meets it. The list is the
+ * field's hint (aria-describedby), so screen readers hear it on focus.
+ */
+const PASSWORD_CHECKS = {
+  length: value => value.length >= 8,
+  number: value => /\d/.test(value)
+};
+
+function setupPasswordChecklists() {
+  document.querySelectorAll('[data-password-checklist]').forEach(list => {
+    const input = document.getElementById(list.dataset.passwordChecklist);
+    if (!input) return;
+    const update = () => {
+      list.querySelectorAll('[data-check]').forEach(item => {
+        const met = PASSWORD_CHECKS[item.dataset.check](input.value);
+        item.classList.toggle('is-met', met);
+        item.querySelector('i').className = met ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+      });
+    };
+    input.addEventListener('input', update);
+    input.form.addEventListener('reset', () => setTimeout(update));
+    update();
+  });
+}
+
+
+/* ---------- Sign up forms (the pop-up and register.php) -------------- */
+/*
+ * Both post to register.php. When every field passes, the browser sends
+ * the form as normal; register.php checks everything again on the server.
+ */
 document.addEventListener('DOMContentLoaded', () => {
-  setupValidatedForm(document.getElementById('joinForm'), (form, event) => {
-    // PHASE 1: register.php does not exist yet, so stop the real submit
-    // and show a message instead. In phase 2, delete these lines and the
-    // browser will post the form to register.php.
-    event.preventDefault();
-    const status = document.getElementById('joinStatus');
-    const firstName = form.elements.first_name.value.trim();
-    status.textContent = `Grazie, ${firstName}! (Demo only: accounts are created in phase 2.)`;
-    form.reset();
+  setupPasswordToggles();
+  setupPasswordChecklists();
+  ['joinForm', 'registerForm'].forEach(id => {
+    setupValidatedForm(document.getElementById(id), () => { /* valid: let it submit */ });
   });
 });

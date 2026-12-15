@@ -5,8 +5,6 @@
    3. Postcard stories    7. Latest recipes
    4. Events carousel     8. Culinary trends carousel (Bootstrap)
    Plus: scroll reveal and the hero typewriter line.
-   (The monthly challenge is filled by community.js, which the
-   Community Cookbook page uses too.)
    ===================================================================== */
 
 'use strict';
@@ -113,7 +111,7 @@ function eventSlideHtml(event) {
         <h3 class="event-poster__title">${escapeHtml(event.title)}</h3>
         <p><time datetime="${event.event_date}T${event.start_time}">${escapeHtml(event.location)}, ${event.start_time}</time></p>
         <div class="event-slide__actions">
-          <button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-bs-toggle="modal" data-bs-target="#joinModal">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          ${'member' in document.body.dataset ? '' : '<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-bs-toggle="modal" data-bs-target="#joinModal">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>'}
           ${shareMenuHtml({ title: event.title, text: `${dateText}, ${event.location}`, path: 'index.php#eventsTitle' }, 'share-btn share-btn--poster')}
         </div>
       </div>
@@ -269,6 +267,13 @@ async function renderSpotlight() {
       <span class="spotlight__tab-icon">${regionIcon(recipe.region, 18)}</span>
       <span><strong>${escapeHtml(recipe.title)}</strong> <span class="spotlight__tab-en">${escapeHtml(recipe.title_en)}</span></span>
     </button>`).join('');
+
+  // Start the carousel now. Bootstrap only listens for swipes once it exists,
+  // so without this a phone swipe did nothing until a tab had been clicked.
+  if (typeof bootstrap !== 'undefined') {
+    bootstrap.Carousel.getOrCreateInstance(document.getElementById('spotlightCarousel'),
+      { interval: false, ride: false, wrap: true, touch: true, keyboard: true });
+  }
 }
 
 

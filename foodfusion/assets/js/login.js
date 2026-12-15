@@ -1,14 +1,12 @@
 /* =====================================================================
-   login.js: log-in form, lockout DEMO and password reset form.
+   login.js: log-in form checks, lockout countdown and password reset form.
 
-   IMPORTANT FOR THE REPORT: this is only a visual demo of the lockout.
-   Anything stored in the browser can be cleared or changed by the user,
-   so the real rule (3 failed attempts, then locked for 3 minutes) must
-   be enforced in PHP with the users table in phase 2:
-     - on a wrong password: failed_attempts + 1; on the 3rd,
-       lockout_until = NOW() + INTERVAL 3 MINUTE
-     - before checking a password: refuse while lockout_until > NOW()
-     - on success: failed_attempts = 0, lockout_until = NULL
+   The lockout itself is NOT here. login.php enforces it with the users
+   table (failed_attempts, lockout_until), so clearing the browser cannot
+   get round it. While an account is paused, login.php prints the seconds
+   left on the form (data-lock-seconds); this script only counts them down
+   and re-opens the form at 0. Without JavaScript the form stays closed
+   until the page is reloaded, and the server still refuses early tries.
    ===================================================================== */
 
 'use strict';
@@ -17,102 +15,46 @@
   const form = document.getElementById('loginForm');
   if (!form) return;
 
-  const MAX_ATTEMPTS = 3;
-  const LOCK_SECONDS = 3 * 60;
-  const STORE_KEY = 'ff_demo_login';   // sessionStorage, demo only
+  // Browser checks (empty fields, email format); a valid form is sent to login.php
+  setupValidatedForm(form, () => { /* valid: let it submit */ });
 
-  const live = document.getElementById('loginLive');   // what screen readers hear
-  const alertBox = document.getElementById('loginAlert');
-  const alertTitle = document.getElementById('loginAlertTitle');
-  const alertText = document.getElementById('loginAlertText');
-  const dots = document.querySelectorAll('#attemptDots li');
-  const button = document.getElementById('loginButton');
-  const inputs = form.querySelectorAll('input');
+  /* ---------- Countdown while logging in is paused --------------------- */
+  const lockSeconds = parseInt(form.dataset.lockSeconds || '0', 10);
+  if (lockSeconds > 0) {
+    const live = document.getElementById('loginLive');
+    const alertBox = document.getElementById('loginAlert');
+    const alertTitle = document.getElementById('loginAlertTitle');
+    const alertText = document.getElementById('loginAlertText');
+    const button = document.getElementById('loginButton');
+    const endsAt = Date.now() + lockSeconds * 1000;
 
-  // { attempts: 0, lockedUntil: 0 } kept for this tab, so a reload does not reset the demo
-  function loadState() {
-    try { return JSON.parse(sessionStorage.getItem(STORE_KEY)) || { attempts: 0, lockedUntil: 0 }; }
-    catch (error) { return { attempts: 0, lockedUntil: 0 }; }
-  }
-  function saveState(state) {
-    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (error) { /* demo only */ }
-  }
+    // 161 -> "2:41"
+    const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-  let state = loadState();
-  let timer = null;
-
-  // 161 -> "2:41"
-  const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-  function showAttempts() {
-    dots.forEach((dot, i) => dot.classList.toggle('is-used', i < state.attempts));
-  }
-
-  function setLocked(locked) {
-    inputs.forEach(input => { input.disabled = locked; });
-    button.disabled = locked;
-    button.textContent = locked ? 'Log in paused' : 'Log in';
-  }
-
-  function tick() {
-    const left = Math.ceil((state.lockedUntil - Date.now()) / 1000);
-    if (left <= 0) {
+    const tick = () => {
+      const left = Math.ceil((endsAt - Date.now()) / 1000);
+      if (left > 0) {
+        // Changes every second, so it is not announced each time
+        alertText.textContent = `For your security, logging in is paused after 3 wrong passwords. Try again in ${clock(left)}.`;
+        return;
+      }
       clearInterval(timer);
-      state = { attempts: 0, lockedUntil: 0 };
-      saveState(state);
-      setLocked(false);
-      showAttempts();
-      alertTitle.textContent = 'You can try again now';
-      alertText.textContent = 'Check your password carefully, or reset it below.';
+      form.querySelectorAll('input, button').forEach(element => { element.disabled = false; });
+      button.textContent = 'Log in';
       alertBox.classList.add('auth-alert--info');
+      alertBox.removeAttribute('role');
+      alertBox.querySelector('.attempt-dots')?.remove();
+      alertTitle.textContent = 'You can try again now';
+      alertText.textContent = 'You have 3 fresh attempts. Check your password carefully, or reset it below.';
       live.textContent = 'You can try logging in again now.';
       form.elements.email.focus();
-      return;
-    }
-    // The visible countdown changes every second; it is not announced each time
-    alertText.textContent = `For your security, logging in is paused after ${MAX_ATTEMPTS} wrong passwords. Try again in ${clock(left)}.`;
-  }
+    };
 
-  function startLockout() {
-    setLocked(true);
-    alertBox.hidden = false;
-    alertBox.classList.remove('auth-alert--info');
-    alertTitle.textContent = 'Too many attempts';
-    const minutesLeft = Math.ceil((state.lockedUntil - Date.now()) / 60000);
-    live.textContent = `Too many attempts. Logging in is paused for ${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'}.`;
+    const timer = setInterval(tick, 1000);
     tick();
-    clearInterval(timer);
-    timer = setInterval(tick, 1000);
   }
 
-  setupValidatedForm(form, (validForm, event) => {
-    event.preventDefault();   // phase 1: no server to check the password
-    state.attempts += 1;
-    showAttempts();
-
-    if (state.attempts >= MAX_ATTEMPTS) {
-      state.lockedUntil = Date.now() + LOCK_SECONDS * 1000;
-      saveState(state);
-      startLockout();
-      return;
-    }
-
-    saveState(state);
-    const left = MAX_ATTEMPTS - state.attempts;
-    alertBox.hidden = false;
-    alertBox.classList.remove('auth-alert--info');
-    alertTitle.textContent = 'Wrong email or password';
-    alertText.textContent = `You have ${left} ${left === 1 ? 'attempt' : 'attempts'} left before logging in is paused for 3 minutes.`;
-    live.textContent = `${alertTitle.textContent}. ${alertText.textContent}`;
-    validForm.elements.password.value = '';
-    validForm.elements.password.focus();
-  });
-
-  // Still locked from before a reload? Carry on counting down.
-  showAttempts();
-  if (state.lockedUntil > Date.now()) startLockout();
-
-  /* ---------- Password reset (demo) ------------------------------------ */
+  /* ---------- Password reset (demo, not part of Task 2) ---------------- */
   setupValidatedForm(document.getElementById('resetForm'), (resetForm, event) => {
     event.preventDefault();
     // The same message whether or not the email has an account, so nobody can

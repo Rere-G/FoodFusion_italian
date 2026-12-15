@@ -57,7 +57,14 @@ $pageScripts = $pageScripts ?? [];
 </footer>
 
 <?php include __DIR__ . '/cookie-banner.php'; ?>
-<?php include __DIR__ . '/join-modal.php'; ?>
+<?php
+// The log in and sign up pages are forms already, so they skip the pop-up
+// (and its "Join us" button becomes a link to register.php in header.php).
+// Logged-in members never need it.
+if (!current_user() && !in_array($currentPage ?? '', ['login', 'register'], true)) {
+    include __DIR__ . '/join-modal.php';
+}
+?>
 
 <!-- Bootstrap JS (navbar collapse, modal) -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

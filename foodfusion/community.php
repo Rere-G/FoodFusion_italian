@@ -13,8 +13,10 @@ include 'includes/header.php';
   $heroTheme   = 'piscine';
   $heroArt     = 'community';
   $heroCrumbs  = ['Home' => 'index.php', 'Community cookbook' => null];
-  $heroActions = '<a class="ff-btn ff-btn--primary ff-btn--lg" href="#share"><i class="bi bi-pencil-square" aria-hidden="true"></i> Share your recipe</a>'
-               . '<button class="ff-btn ff-btn--outline ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Sign up now</button>';
+  $heroActions = '<a class="ff-btn ff-btn--primary ff-btn--lg" href="#share"><i class="bi bi-pencil-square" aria-hidden="true"></i> Share your recipe</a>';
+  if (!current_user()) {   // members already have an account
+      $heroActions .= '<button class="ff-btn ff-btn--outline ff-btn--lg" type="button" data-bs-toggle="modal" data-bs-target="#joinModal">Sign up now</button>';
+  }
   include 'includes/page-hero.php';
   ?>
 
@@ -40,19 +42,10 @@ include 'includes/header.php';
   </section>
 
 
-  <!-- 2. MONTHLY CHALLENGE ================================================= -->
-  <section class="ff-section ff-section--cream" aria-labelledby="challengeTitle" id="challenge-section">
-    <div class="container-xl">
-      <div id="challenge"></div>
-      <h3 class="h4 fw-bold mt-5">Entries so far</h3>
-      <ul class="entry-grid" id="entryList"></ul>
-    </div>
-  </section>
-
   <div class="tile-band" aria-hidden="true"></div>
 
 
-  <!-- 3. FEED ================================================================ -->
+  <!-- 2. FEED ================================================================ -->
   <section class="ff-section ff-section--cream" aria-labelledby="feedTitle">
     <div class="container-xl">
       <div class="row justify-content-center">
@@ -70,8 +63,9 @@ include 'includes/header.php';
             <div class="ff-field flex-row align-items-center gap-2">
               <label for="feedSort">Sort by</label>
               <select id="feedSort">
-                <option value="newest">Newest</option>
-                <option value="popular">Most liked</option>
+                <button><selectedcontent></selectedcontent></button>
+                <option value="newest">Newest <span class="opt-note">(novità)</span></option>
+                <option value="popular">Most liked <span class="opt-note">(i preferiti)</span></option>
               </select>
             </div>
           </div>
@@ -84,14 +78,14 @@ include 'includes/header.php';
   </section>
 
 
-  <!-- 4. SHARE FORM (recipe submission) ===================================== -->
+  <!-- 3. SHARE FORM (recipe submission) ===================================== -->
   <section class="ff-section ff-section--piscine" aria-labelledby="shareTitle" id="share">
     <div class="container-xl">
       <div class="row g-4 g-lg-5">
         <div class="col-lg-4">
           <h2 class="ff-heading" id="shareTitle">Share with the community</h2>
           <p class="ff-italian ff-italian--lg ff-italian--navy">Condividi</p>
-          <p class="mt-3">Post a family recipe, a tip that saves you time, or the story behind a dish. To enter the monthly challenge, share a recipe and mention the challenge in the title.</p>
+          <p class="mt-3">Post a family recipe, a tip that saves you time, or the story behind a dish.</p>
           <h3 class="h5 fw-bold mt-4">Community guidelines</h3>
           <ul>
             <li>Share your own recipes and photos, or say where they came from.</li>
@@ -136,11 +130,12 @@ include 'includes/header.php';
               <div class="col-md-4 ff-field">
                 <label for="postRegion">Region</label>
                 <select id="postRegion" name="region" required>
+                  <button><selectedcontent></selectedcontent></button>
                   <option value="">Choose a region</option>
-                  <option value="north">The North</option>
-                  <option value="centre">The Centre</option>
-                  <option value="south">The South</option>
-                  <option value="islands">The Islands</option>
+                  <option value="north">The North <span class="opt-note">(Il Nord)</span></option>
+                  <option value="centre">The Centre <span class="opt-note">(Il Centro)</span></option>
+                  <option value="south">The South <span class="opt-note">(Il Sud)</span></option>
+                  <option value="islands">The Islands <span class="opt-note">(Le Isole)</span></option>
                 </select>
               </div>
               <div class="col-12 ff-field">
@@ -152,6 +147,15 @@ include 'includes/header.php';
 
             <!-- Only for recipes -->
             <div class="row g-3 mt-1" id="recipeFields">
+              <div class="col-sm-6 col-md-4 ff-field">
+                <label for="postServings">Serves</label>
+                <input id="postServings" name="servings" type="number" required min="1" max="20" value="4" inputmode="numeric" data-error-message="Enter how many people it serves (1 to 20).">
+              </div>
+              <div class="col-sm-6 col-md-4 ff-field">
+                <label for="postTime">Time in minutes (optional)</label>
+                <input id="postTime" name="time_minutes" type="number" min="1" max="1440" inputmode="numeric" placeholder="e.g. 40">
+              </div>
+              <div class="w-100" aria-hidden="true"></div>
               <div class="col-md-5 ff-field">
                 <label for="postIngredients">Ingredients</label>
                 <textarea id="postIngredients" name="ingredients" rows="6" required aria-describedby="postIngredientsHint" data-error-message="List the ingredients, one per line."></textarea>
@@ -161,6 +165,22 @@ include 'includes/header.php';
                 <label for="postSteps">Method</label>
                 <textarea id="postSteps" name="steps" rows="6" required aria-describedby="postStepsHint" data-error-message="Write the method, one step per line."></textarea>
                 <p class="ff-hint" id="postStepsHint">One step per line.</p>
+              </div>
+            </div>
+
+            <!-- Only for tips -->
+            <div class="row g-3 mt-1" id="tipFields" hidden>
+              <div class="col-md-6 ff-field">
+                <label for="postTopic">What is the tip about?</label>
+                <select id="postTopic" name="topic" required data-error-message="Choose what the tip is about.">
+                  <button><selectedcontent></selectedcontent></button>
+                  <option value="">Choose a topic</option>
+                  <option value="technique">Technique <span class="opt-note">(tecnica)</span></option>
+                  <option value="ingredients">Ingredients <span class="opt-note">(ingredienti)</span></option>
+                  <option value="storage">Storage <span class="opt-note">(conservazione)</span></option>
+                  <option value="zero_waste">Zero waste <span class="opt-note">(niente sprechi)</span></option>
+                  <option value="equipment">Equipment <span class="opt-note">(attrezzi)</span></option>
+                </select>
               </div>
             </div>
 
@@ -177,6 +197,14 @@ include 'includes/header.php';
                 <label for="postPhoto">Photo (optional)</label>
                 <input id="postPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="postPhotoHint">
                 <p class="ff-hint" id="postPhotoHint">JPG, PNG or WebP, up to 2 MB.</p>
+                <!-- Preview of the chosen photo (community.js) -->
+                <figure class="photo-preview" id="postPhotoPreview" hidden>
+                  <img id="postPhotoPreviewImg" alt="Preview of the photo you chose">
+                  <figcaption>
+                    <span>This photo will appear on your post.</span>
+                    <button type="button" class="link-button" id="postPhotoRemove">Remove photo</button>
+                  </figcaption>
+                </figure>
               </div>
               <div class="col-12 ff-check">
                 <input id="postAgree" name="agree" type="checkbox" required>

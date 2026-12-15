@@ -1,12 +1,8 @@
 /* =====================================================================
-   community.js: the Community Cookbook (and the challenge on the homepage).
-   1. Monthly challenge: entries, likes and the "Leading" badge
-   2. Featured posts carousel (Bootstrap)
-   3. Feed: filter by type, sort, like, comment, share
-   4. "Share with the community" form (recipe submission)
-
-   Each part checks that its element is on the page first, so this file
-   can be loaded on both the homepage and community.php.
+   community.js: the Community Cookbook page (community.php).
+   1. Featured posts carousel (Bootstrap)
+   2. Feed: filter by type, sort, like, comment, share
+   3. "Share with the community" form (recipe submission)
 
    Likes, comments and new posts go through likePost(), addComment() and
    submitPost() in data.js. In phase 2 those become calls to the PHP web
@@ -16,77 +12,7 @@
 'use strict';
 
 
-/* ---------- 1. Monthly challenge ------------------------------------- */
-
-async function setupChallenge() {
-  const ticket = document.getElementById('challenge');
-  const list = document.getElementById('entryList');
-  if (!ticket || !list) return;
-
-  const challenge = await getChallenge();
-  const entries = await getChallengeEntries(challenge.id);
-  const closes = parseDate(challenge.closes_on);
-
-  ticket.innerHTML = `
-    <div class="ticket">
-      <div class="ticket__main">
-        <p class="ticket__label"><i class="bi bi-trophy" aria-hidden="true"></i> La sfida del mese</p>
-        <h2 class="ff-heading mt-2" id="challengeTitle">${escapeHtml(challenge.title)}</h2>
-        <p class="fs-5 mt-3 mb-0">${escapeHtml(challenge.description)}</p>
-        <ol>${challenge.rules.map(rule => `<li>${escapeHtml(rule)}</li>`).join('')}</ol>
-      </div>
-      <div class="ticket__stub">
-        <p class="fw-bold m-0">Entries close</p>
-        <p class="ticket__day">${closes.getDate()}</p>
-        <p class="ticket__month">${closes.toLocaleDateString('en-GB', { month: 'long' })}</p>
-        <a class="ff-btn ff-btn--navy align-self-start mt-2" href="community.php#share">Enter the challenge</a>
-      </div>
-    </div>`;
-
-  const likedIds = new Set();   // entries this visitor liked
-
-  function render() {
-    const top = Math.max(...entries.map(entry => entry.likes));
-    list.innerHTML = entries.map(entry => {
-      const liked = likedIds.has(entry.id);
-      return `
-        <li class="entry">
-          <div class="photo-placeholder">
-            Photo: ${escapeHtml(entry.image_alt)}
-            ${entry.likes === top ? '<span class="badge-leading"><i class="bi bi-star-fill" aria-hidden="true"></i> Leading</span>' : ''}
-          </div>
-          <div class="entry__body">
-            <h3 class="entry__title">${escapeHtml(entry.title)}</h3>
-            <p class="m-0">${escapeHtml(entry.user_name)}, ${escapeHtml(entry.user_location)}</p>
-            <div class="mt-auto pt-2">
-              <button type="button" class="like-btn" data-entry-id="${entry.id}" aria-pressed="${liked}"
-                      aria-label="${liked ? 'Unlike' : 'Like'} ${escapeHtml(entry.title)}, ${entry.likes} likes">
-                <i class="bi ${liked ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i> ${entry.likes}
-              </button>
-            </div>
-          </div>
-        </li>`;
-    }).join('');
-  }
-
-  // One listener on the list handles every like button ("event delegation"),
-  // so it keeps working after the list is redrawn.
-  list.addEventListener('click', async event => {
-    const button = event.target.closest('.like-btn');
-    if (!button) return;
-    const id = Number(button.dataset.entryId);
-    const nowLiked = !likedIds.has(id);
-    nowLiked ? likedIds.add(id) : likedIds.delete(id);
-    await likeChallengeEntry(id, nowLiked);   // data.js (phase 2: api/like.php)
-    render();
-    list.querySelector(`[data-entry-id="${id}"]`).focus(); // keep keyboard focus on the same button
-  });
-
-  render();
-}
-
-
-/* ---------- 2. Featured posts carousel ------------------------------- */
+/* ---------- 1. Featured posts carousel ------------------------------- */
 
 function featuredCardHtml(post, index) {
   if (post.type === 'story') {
@@ -119,7 +45,7 @@ async function setupFeaturedCarousel() {
 }
 
 
-/* ---------- 3. Feed ---------------------------------------------------- */
+/* ---------- 2. Feed ---------------------------------------------------- */
 
 const feedState = {
   type: 'all',          // all | recipe | tip | story
@@ -128,35 +54,109 @@ const feedState = {
   openComments: new Set()
 };
 
-function postHtml(post, postComments) {
-  const liked = feedState.likedIds.has(post.id);
-  const commentsOpen = feedState.openComments.has(post.id);
-  const recipePart = post.type === 'recipe' ? `
+/*
+ * Each type of post has its own Italian look (styles: section 19 of style.css):
+ *   story  -> a "Saluti da ..." postcard with an airmail border, stamp and postmark
+ *   recipe -> a family recipe card with a checked tablecloth edge
+ *   tip    -> a lemon note taped to the page
+ * A photo, when the post has one, sits beside the text (above it on phones).
+ */
+const REGION_LABELS_IT = { north: 'Il Nord', centre: 'Il Centro', south: 'Il Sud', islands: 'Le Isole' };
+const POST_KIND = {
+  recipe: { it: 'Ricetta di famiglia', icon: 'bi-journal-text' },
+  tip:    { it: 'Il consiglio',        icon: 'bi-lightbulb' },
+  story:  { it: 'Un racconto',         icon: 'bi-envelope-heart' }
+};
+
+// "2026-10-28" -> { day: "28", month: "OTT", year: "2026" } for the postmark (Italian month)
+function postmark(isoDate) {
+  const date = parseDate(isoDate);
+  return {
+    day: String(date.getDate()).padStart(2, '0'),
+    month: date.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '').toUpperCase(),
+    year: date.getFullYear()
+  };
+}
+
+function postPhotoHtml(post) {
+  if (!post.image) return '';
+  return `
+    <figure class="post__photo">
+      <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.image_alt)}" loading="lazy">
+    </figure>`;
+}
+
+function recipeDetailsHtml(post) {
+  if (post.type !== 'recipe') return '';
+  return `
+    ${post.servings ? `
+      <ul class="post__facts" aria-label="Recipe facts">
+        <li><i class="bi bi-people" aria-hidden="true"></i> Serves ${post.servings}</li>
+        ${post.time_minutes ? `<li><i class="bi bi-clock" aria-hidden="true"></i> ${post.time_minutes} min</li>` : ''}
+        <li><i class="bi bi-basket" aria-hidden="true"></i> ${post.ingredients.length} ingredients</li>
+      </ul>` : ''}
     <details class="post__recipe">
-      <summary>Show the recipe</summary>
+      <summary>Show the recipe <span class="post__recipe-it" lang="it">apri la ricetta</span></summary>
       <div class="row g-4 mt-1">
         <div class="col-md-5">
-          <h4 class="h6 fw-bold">Ingredients</h4>
+          <h4 class="post__recipe-heading">Ingredients <span lang="it">Ingredienti</span></h4>
           <ul>${post.ingredients.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
         </div>
         <div class="col-md-7">
-          <h4 class="h6 fw-bold">Method</h4>
+          <h4 class="post__recipe-heading">Method <span lang="it">Procedimento</span></h4>
           <ol>${post.steps.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>
         </div>
       </div>
-    </details>` : '';
+    </details>`;
+}
+
+function postHtml(post, postComments, index) {
+  const liked = feedState.likedIds.has(post.id);
+  const commentsOpen = feedState.openComments.has(post.id);
+  const kind = POST_KIND[post.type];
+  const memberName = document.body.dataset.member || '';
+  const mark = postmark(post.created_at);
+  const topic = post.type === 'tip' && TIP_TOPIC_LABELS[post.topic] ? ` &middot; ${TIP_TOPIC_LABELS[post.topic]}` : '';
+  // Stories and tips sit at a slight, alternating angle, like paper on a table
+  const tilt = post.type === 'recipe' ? 0 : (index % 2 ? 0.35 : -0.35);
 
   return `
-    <article class="post" id="post-${post.id}" aria-labelledby="post-${post.id}-title">
-      <div class="post__top">
-        <p class="type-badge type-badge--${post.type}">${POST_TYPE_LABELS[post.type]}</p>
-        <p class="post__region">${regionIcon(post.region, 16)} ${REGION_LABELS[post.region]}</p>
-      </div>
-      <h3 class="post__title" id="post-${post.id}-title">${escapeHtml(post.title)}</h3>
-      <p class="post__meta">By <strong>${escapeHtml(post.user_name)}</strong>${post.user_location ? `, ${escapeHtml(post.user_location)}` : ''}
-        &middot; <time datetime="${post.created_at}">${formatDate(post.created_at)}</time></p>
-      <p class="post__body">${escapeHtml(post.body)}</p>
-      ${recipePart}
+    <article class="post post--${post.type}${post.image ? ' post--has-photo' : ''}" id="post-${post.id}"
+             aria-labelledby="post-${post.id}-title" style="--tilt: ${tilt}deg">
+      <div class="post__paper">
+        ${post.type === 'tip' ? `
+          <svg class="post__lemon" viewBox="0 0 40 32" aria-hidden="true" focusable="false">
+            <path d="M22,7 C26,0 34,0 38,3 C34,9 27,10 22,7 Z" fill="#3F7A3A"/>
+            <ellipse cx="18" cy="19" rx="14" ry="10" fill="#F2C84B" transform="rotate(-20 18 19)"/>
+            <ellipse cx="5" cy="23" rx="3" ry="2.4" fill="#F2C84B"/>
+          </svg>` : ''}
+
+        <div class="post__main">
+          ${postPhotoHtml(post)}
+          <div class="post__content">
+            ${post.type === 'story' ? `
+              <div class="post__franking" aria-hidden="true">
+                <span class="post-stamp"><span class="post-stamp__inner">${regionIcon(post.region, 26)}<small>${REGION_LABELS_IT[post.region]}</small></span></span>
+                <span class="post-postmark"><small>FoodFusion</small><strong>${mark.day} ${mark.month}</strong><small>${mark.year}</small></span>
+              </div>` : ''}
+            <div class="post__top">
+              <p class="post__kind">
+                <span class="post__kind-it" lang="it">${post.type === 'tip' ? `Il consiglio di ${escapeHtml(post.user_name)}` : kind.it}</span>
+                <span class="post__kind-en"><i class="bi ${kind.icon}" aria-hidden="true"></i> ${POST_TYPE_LABELS[post.type]}${topic}</span>
+              </p>
+              <p class="post__region">${regionIcon(post.region, 16)} ${REGION_LABELS[post.region]} <span lang="it">&middot; ${REGION_LABELS_IT[post.region]}</span></p>
+            </div>
+            ${post.type === 'story' ? `<p class="post__greeting" lang="it">Saluti da ${escapeHtml(post.place || post.user_location || REGION_LABELS_IT[post.region])}</p>` : ''}
+            <h3 class="post__title" id="post-${post.id}-title">${escapeHtml(post.title)}</h3>
+            <p class="post__author">
+              <span class="post__avatar post__avatar--${post.region}" aria-hidden="true">${escapeHtml(post.user_name.charAt(0).toUpperCase())}</span>
+              <span>By <strong>${escapeHtml(post.user_name)}</strong>${post.user_location ? `, ${escapeHtml(post.user_location)}` : ''}
+                <span class="post__date">&middot; <time datetime="${post.created_at}">${formatDate(post.created_at)}</time></span></span>
+            </p>
+            <p class="post__body">${post.type === 'story' ? `&ldquo;${escapeHtml(post.body)}&rdquo;` : escapeHtml(post.body)}</p>
+            ${recipeDetailsHtml(post)}
+          </div>
+        </div>
 
       <div class="post__actions">
         <button type="button" class="like-btn" data-like-post="${post.id}" aria-pressed="${liked}"
@@ -183,7 +183,7 @@ function postHtml(post, postComments) {
           <div class="row g-2">
             <div class="col-sm-4 ff-field">
               <label for="commentName-${post.id}">Your name</label>
-              <input id="commentName-${post.id}" name="user_name" type="text" required maxlength="50" autocomplete="given-name">
+              <input id="commentName-${post.id}" name="user_name" type="text" required maxlength="50" autocomplete="given-name" value="${escapeHtml(memberName)}">
             </div>
             <div class="col-sm-8 ff-field">
               <label for="commentBody-${post.id}">Comment</label>
@@ -192,6 +192,7 @@ function postHtml(post, postComments) {
           </div>
           <button type="submit" class="ff-btn ff-btn--navy mt-2">Post comment</button>
         </form>
+      </div>
       </div>
     </article>`;
 }
@@ -209,7 +210,7 @@ async function renderFeed(focusSelector) {
   const commentLists = await Promise.all(shown.map(post => getComments(post.id)));
 
   feed.innerHTML = shown.length
-    ? shown.map((post, i) => postHtml(post, commentLists[i])).join('')
+    ? shown.map((post, i) => postHtml(post, commentLists[i], i)).join('')
     : '<p class="empty-state">No posts of this type yet.</p>';
 
   const typeName = feedState.type === 'all' ? 'posts' : `${POST_TYPE_LABELS[feedState.type].toLowerCase()} posts`;
@@ -270,7 +271,8 @@ function setupFeed() {
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
       open ? feedState.openComments.add(id) : feedState.openComments.delete(id);
-      if (open) panel.querySelector('input:not([type="hidden"])').focus();
+      // Focus the first empty box (a member's name is already filled in)
+      if (open) [...panel.querySelectorAll('input:not([type="hidden"]), textarea')].find(field => !field.value)?.focus();
     }
   });
 
@@ -284,20 +286,23 @@ function setupFeed() {
 }
 
 
-/* ---------- 4. Share with the community form ------------------------- */
+/* ---------- 3. Share with the community form ------------------------- */
 
 function setupPostForm() {
   const form = document.getElementById('postForm');
   if (!form) return;
 
   const recipeFields = document.getElementById('recipeFields');
+  const tipFields = document.getElementById('tipFields');
   const storyFields = document.getElementById('storyFields');
   const status = document.getElementById('postStatus');
 
   // Show the extra fields that match the chosen type
+  // (each set is saved in its own table: community_recipes, cooking_tips, culinary_stories)
   function showFieldsForType() {
     const type = form.elements.type.value;
     recipeFields.hidden = type !== 'recipe';
+    tipFields.hidden = type !== 'tip';
     storyFields.hidden = type !== 'story';
   }
   form.querySelectorAll('input[name="type"]').forEach(radio => radio.addEventListener('change', showFieldsForType));
@@ -305,6 +310,42 @@ function setupPostForm() {
 
   // One item per line -> an array, ignoring empty lines
   const lines = text => text.split('\n').map(line => line.trim()).filter(Boolean);
+
+  // A logged-in member's first name is filled in for them
+  const memberName = document.body.dataset.member || '';
+  const fillName = () => { if (memberName && !form.elements.user_name.value) form.elements.user_name.value = memberName; };
+  fillName();
+
+  /* Photo preview. The chosen photo is shown under the field, and the same
+     picture goes on the post. URL.createObjectURL() lets the page show a
+     file from the visitor's computer without uploading it anywhere. */
+  const photoInput = document.getElementById('postPhoto');
+  const preview = document.getElementById('postPhotoPreview');
+  const previewImg = document.getElementById('postPhotoPreviewImg');
+  let photoUrl = null;
+
+  function clearPhoto(keepUrl) {
+    if (photoUrl && !keepUrl) URL.revokeObjectURL(photoUrl);   // free the memory
+    photoUrl = null;
+    previewImg.removeAttribute('src');
+    preview.hidden = true;
+  }
+
+  photoInput.addEventListener('change', () => {
+    clearPhoto();
+    const file = photoInput.files[0];
+    if (!file || getFieldError(photoInput)) return;   // forms.js shows the error (wrong type, too big)
+    photoUrl = URL.createObjectURL(file);
+    previewImg.src = photoUrl;
+    preview.hidden = false;
+  });
+
+  document.getElementById('postPhotoRemove').addEventListener('click', () => {
+    photoInput.value = '';
+    showFieldError(photoInput, '');
+    clearPhoto();
+    photoInput.focus();
+  });
 
   setupValidatedForm(form, async (validForm, event) => {
     // PHASE 1: no server yet, so stop the real submit. Phase 2: submitPost()
@@ -314,22 +355,28 @@ function setupPostForm() {
     const type = f.type.value;
 
     const post = await submitPost({
+      image: photoUrl,                                          // null when no photo was chosen
+      image_alt: photoUrl ? `Photo of ${f.title.value.trim()}, shared by ${f.user_name.value.trim()}` : '',
       type,
       user_name: f.user_name.value.trim(),
       user_location: f.user_location.value.trim(),
       title: f.title.value.trim(),
       region: f.region.value,
       body: f.body.value.trim(),
+      servings: type === 'recipe' ? Number(f.servings.value) : undefined,
+      time_minutes: type === 'recipe' && f.time_minutes.value ? Number(f.time_minutes.value) : undefined,
+      topic: type === 'tip' ? f.topic.value : undefined,
       ingredients: type === 'recipe' ? lines(f.ingredients.value) : undefined,
       steps: type === 'recipe' ? lines(f.steps.value) : undefined,
-      place: type === 'story' ? f.place.value.trim() : undefined,
-      area: type === 'story' ? f.place.value.trim() : undefined
+      place: type === 'story' ? f.place.value.trim() : undefined
     });
 
     validForm.reset();
+    clearPhoto(true);          // keep the picture: the new post is showing it
+    fillName();
     showFieldsForType();
     status.innerHTML = `Grazie! Your ${POST_TYPE_LABELS[type].toLowerCase()} is now in the feed.
-      <a href="#post-${post.id}">See your post</a>. (Demo: posts are saved in phase 2.)`;
+      <a href="#post-${post.id}">See your post</a>. (Demo: it stays until you reload the page. Saving posts to the database comes next.)`;
 
     // Show it: switch the feed to "All", newest first
     feedState.type = 'all';
@@ -343,7 +390,6 @@ function setupPostForm() {
 
 /* ---------- Start ----------------------------------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
-  setupChallenge();
   setupFeaturedCarousel();
   setupFeed();
   setupPostForm();

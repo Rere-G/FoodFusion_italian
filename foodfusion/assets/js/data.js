@@ -497,49 +497,54 @@ const regions = [
 
 /* ---------- Community posts -------------------------------------------
    type: recipe | tip | story
-   Recipe posts also have `ingredients` and `steps` as plain text lists.
-   Story posts have `place` (for the "Saluti da ..." postcard) and `area`.
+   Recipe posts also have `servings`, `time_minutes` (optional) and
+   `ingredients` and `steps` as lists (tables community_recipes,
+   community_recipe_ingredients, community_recipe_steps).
+   Tip posts have a `topic`: technique | ingredients | storage | zero_waste
+   | equipment (table cooking_tips).
+   Story posts have `place`, the town in the "Saluti da ..." postcard
+   (table culinary_stories).
 ---------------------------------------------------------------------- */
 const posts = [
-  { id: 1, user_name: 'Giulia', user_location: 'Bari', type: 'story', region: 'south', place: 'Bari', area: 'Puglia',
+  { id: 1, user_name: 'Giulia', user_location: 'Bari', type: 'story', region: 'south', place: 'Bari',
     title: 'Orecchiette con cime di rapa', created_at: '2026-10-28', likes: 18, featured: true,
     body: 'My grandmother shaped orecchiette every Sunday. She pressed each one with her thumb and never measured the flour.',
     image: 'assets/img/postcard-orecchiette.jpg', image_alt: 'Orecchiette drying on a wooden board' },
-  { id: 2, user_name: 'Paolo', user_location: 'Bologna', type: 'story', region: 'north', place: 'Bologna', area: 'Emilia-Romagna',
+  { id: 2, user_name: 'Paolo', user_location: 'Bologna', type: 'story', region: 'north', place: 'Bologna',
     title: 'Tagliatelle al ragù', created_at: '2026-10-24', likes: 24, featured: true,
     body: 'My nonno rolled the sfoglia so thin you could see the tablecloth pattern through it.',
     image: 'assets/img/postcard-tagliatelle.webp', image_alt: 'Nests of fresh egg tagliatelle on a floured table' },
-  { id: 3, user_name: 'Francesca', user_location: 'Palermo', type: 'story', region: 'islands', place: 'Palermo', area: 'Sicily',
+  { id: 3, user_name: 'Francesca', user_location: 'Palermo', type: 'story', region: 'islands', place: 'Palermo',
     title: 'Cannoli siciliani', created_at: '2026-10-19', likes: 15, featured: true,
     body: 'Every Easter my aunt wrapped the dough around short lengths of cane to fry the cannoli shells.',
     image: 'assets/img/postcard-cannoli.webp', image_alt: 'Cannoli shells cooling on a tray' },
-  { id: 4, user_name: 'Marco', user_location: 'Naples', type: 'recipe', region: 'south',
+  { id: 4, user_name: 'Marco', user_location: 'Naples', type: 'recipe', region: 'south', servings: 4, time_minutes: 40,
     title: 'Pasta e patate with provola', created_at: '2026-10-30', likes: 31, featured: true,
     body: 'The dish my mother made when the fridge was nearly empty. The potatoes melt into the pasta and the smoked provola makes it stringy.',
     ingredients: ['300 g mixed short pasta', '2 medium potatoes, diced', '1 onion, chopped', '1 litre hot vegetable stock', '100 g smoked provola, cubed', 'Olive oil, salt, pepper'],
     steps: ['Soften the onion in olive oil, add the potatoes and cook for 5 minutes.', 'Add the stock and simmer until the potatoes start to break up.', 'Add the pasta straight into the pot and cook, stirring, adding stock as needed.', 'Off the heat, stir in the provola, cover for 2 minutes and serve.'],
     image: null, image_alt: 'A creamy bowl of pasta and potatoes with melted cheese' },
-  { id: 5, user_name: 'Elena', user_location: 'Trento', type: 'recipe', region: 'north',
+  { id: 5, user_name: 'Elena', user_location: 'Trento', type: 'recipe', region: 'north', servings: 8, time_minutes: 60,
     title: 'Zia Rosa’s apple cake', created_at: '2026-10-22', likes: 22, featured: false,
     body: 'More apple than cake, from the orchards of Trentino. It is even better the day after.',
     ingredients: ['4 apples, thinly sliced', '2 eggs', '120 g sugar', '150 g plain flour', '100 ml milk', '80 g melted butter', '1 tsp baking powder', 'Zest of 1 lemon'],
     steps: ['Whisk the eggs and sugar until pale, then add the milk, butter and zest.', 'Fold in the flour and baking powder.', 'Stir in three quarters of the apples and pour into a lined 22 cm tin.', 'Arrange the rest of the apples on top and bake at 180°C for 45 minutes.'],
     image: null, image_alt: 'A golden apple cake with sliced apples on top' },
-  { id: 6, user_name: 'Aisha', user_location: 'Leeds', type: 'recipe', region: 'centre',
+  { id: 6, user_name: 'Aisha', user_location: 'Leeds', type: 'recipe', region: 'centre', servings: 4, time_minutes: 30,
     title: 'Panzanella for a hot day', created_at: '2026-10-15', likes: 12, featured: false,
     body: 'I learned this bread salad on a summer job in Florence. Now it is how I use up every stale loaf.',
     ingredients: ['200 g stale bread, torn', '4 ripe tomatoes, chopped', '1 cucumber, sliced', '1 red onion, thinly sliced', 'Basil leaves', '4 tbsp olive oil', '1 tbsp red wine vinegar', 'Salt'],
     steps: ['Soak the onion in cold water for 10 minutes to soften its bite.', 'Sprinkle the bread with water until damp but not soggy, then squeeze it.', 'Mix everything with the oil, vinegar and salt.', 'Leave for 20 minutes so the bread soaks up the juices.'],
     image: null, image_alt: 'A bowl of bread salad with tomato, cucumber and basil' },
-  { id: 7, user_name: 'Paolo', user_location: 'Bologna', type: 'tip', region: 'north',
+  { id: 7, user_name: 'Paolo', user_location: 'Bologna', type: 'tip', region: 'north', topic: 'technique',
     title: 'Never pour away your pasta water', created_at: '2026-10-29', likes: 40, featured: false,
     body: 'The starch in the cooking water is what turns oil and cheese into a smooth sauce. Scoop out a mugful before you drain the pasta, every time.',
     image: null, image_alt: 'A ladle of cloudy pasta water over a pan' },
-  { id: 8, user_name: 'Giulia', user_location: 'Bari', type: 'tip', region: 'south',
+  { id: 8, user_name: 'Giulia', user_location: 'Bari', type: 'tip', region: 'south', topic: 'zero_waste',
     title: 'Save Parmigiano rinds for soup', created_at: '2026-10-20', likes: 27, featured: false,
     body: 'Keep the hard rinds in a bag in the freezer. Drop one into minestrone or bean soup and it adds a deep, savoury flavour. Fish it out before serving.',
     image: null, image_alt: 'Parmigiano rinds next to a pot of soup' },
-  { id: 9, user_name: 'Francesca', user_location: 'Palermo', type: 'tip', region: 'islands',
+  { id: 9, user_name: 'Francesca', user_location: 'Palermo', type: 'tip', region: 'islands', topic: 'ingredients',
     title: 'Only salt old aubergines', created_at: '2026-10-11', likes: 9, featured: false,
     body: 'Young, firm aubergines are not bitter, so you can skip the salting. Salt the big, seedy ones to draw out water before frying.',
     image: null, image_alt: 'Sliced aubergine sprinkled with salt in a colander' }
@@ -552,28 +557,6 @@ const comments = [
   { id: 3, post_id: 7, user_name: 'Aisha', body: 'Game changer for my cacio e pepe. No more lumps!', created_at: '2026-10-29' },
   { id: 4, post_id: 2, user_name: 'Elena', body: 'Beautiful memory. My nonno did the same with a broom handle as a rolling pin.', created_at: '2026-10-25' },
   { id: 5, post_id: 5, user_name: 'Marco', body: 'How many apples if they are small ones?', created_at: '2026-10-23' }
-];
-
-/* ---------- Monthly challenge (la sfida del mese) ------------------- */
-const challenges = [
-  {
-    id: 1,
-    title: 'Pasta e fagioli',
-    month_label: 'November',
-    description: "November's challenge: pasta and beans, the way your family makes it.",
-    rules: [
-      'Cook your version at home.',
-      'Photograph it and write the story behind it.',
-      'Post it in the Community Cookbook. The most-liked entry is featured in December.'
-    ],
-    closes_on: '2026-11-30'
-  }
-];
-
-const challenge_entries = [
-  { id: 1, challenge_id: 1, title: "Nonna Lucia's pasta e fagioli",        user_name: 'Marco', user_location: 'Naples',    image: null, image_alt: 'Thick bean and pasta soup in a bowl',  likes: 42 },
-  { id: 2, challenge_id: 1, title: 'Pasta e ceci with rosemary',           user_name: 'Aisha', user_location: 'Leeds',     image: null, image_alt: 'Chickpea pasta with rosemary',         likes: 37 },
-  { id: 3, challenge_id: 1, title: 'Borlotti and ditalini, Venetian style', user_name: 'Tom',   user_location: 'Melbourne', image: null, image_alt: 'Borlotti beans with short pasta',      likes: 29 }
 ];
 
 /* ---------- Upcoming events ------------------------------------------ */
@@ -604,7 +587,7 @@ const team = [
   { id: 1, name: 'Sofia Moretti',  role: 'Founder and head cook',        role_it: 'Fondatrice e capocuoca',     from: 'Bologna',  favourite_recipe_id: 10,
     bio: 'Grew up rolling pasta in her grandmother’s kitchen and started FoodFusion so those recipes would not be lost.' },
   { id: 2, name: 'Luca Bianchi',   role: 'Community manager',            role_it: 'Responsabile della comunità', from: 'Rome',     favourite_recipe_id: 6,
-    bio: 'Reads every story you send, runs the monthly challenge and answers your messages.' },
+    bio: 'Reads every story you send, picks the featured posts and answers your messages.' },
   { id: 3, name: 'Amara Okafor',   role: 'Nutritionist',                 role_it: 'Nutrizionista',              from: 'Leeds',    favourite_recipe_id: 11,
     bio: 'Checks the vegetarian, vegan and gluten-free labels and adapts classics for every diet.' },
   { id: 4, name: 'Gio Russo',      role: 'Food photographer',            role_it: 'Fotografo',                  from: 'Naples',   favourite_recipe_id: 12,
@@ -652,10 +635,6 @@ async function getFeaturedRecipes() {                                           
 }
 async function getPosts(type) { return type ? posts.filter(p => p.type === type) : posts; } // api/posts.php?type=
 async function getComments(postId) { return comments.filter(c => c.post_id === postId); }  // api/comments.php?post_id=
-async function getChallenge() { return challenges[0]; }                          // api/challenge.php
-async function getChallengeEntries(challengeId) {                                // api/challenge_entries.php?challenge_id=
-  return challenge_entries.filter(e => e.challenge_id === challengeId);
-}
 async function getEvents()    { return events; }                                 // api/events.php
 async function getNews()      { return news; }                                   // api/news.php
 async function getTeam()      { return team; }                                   // api/team.php
@@ -686,13 +665,6 @@ async function likePost(postId, liked) {                                        
   const post = posts.find(p => p.id === postId);
   post.likes += liked ? 1 : -1;
   return { post_id: postId, likes: post.likes };
-}
-
-/* Like or unlike a challenge entry. Returns the new like count. */
-async function likeChallengeEntry(entryId, liked) {                               // api/like.php?type=entry
-  const entry = challenge_entries.find(e => e.id === entryId);
-  entry.likes += liked ? 1 : -1;
-  return { entry_id: entryId, likes: entry.likes };
 }
 
 /* Add a comment. Returns the saved comment (with its new id). */
