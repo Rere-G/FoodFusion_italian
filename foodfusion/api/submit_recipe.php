@@ -20,16 +20,7 @@
 require_once __DIR__ . '/../includes/api.php';
 require_method('POST');
 
-const PHOTO_MAX_BYTES = 2 * 1024 * 1024;   // 2 MB, as the form says
-const PHOTO_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-const PHOTO_DIR = __DIR__ . '/../uploads/community/';
-
-// A request bigger than PHP's post_max_size arrives with an empty $_POST,
-// which would look like a missing CSRF token. Say what really happened.
-if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-    json_error('The photo is too big. Choose one up to 2 MB.', 413, ['field' => 'photo']);
-}
-
+refuse_oversized_request();   // includes/api.php
 $user = require_member_with_csrf();
 
 function invalid(string $field, string $message): never
@@ -86,34 +77,10 @@ if ($type === 'recipe') {
     if ($place === '' || text_length($place) > 60) invalid('place', 'Tell us where the story comes from (up to 60 characters).');
 }
 
-/* ---------- 2. The photo (optional) ----------
- * Never trust the file name or the type the browser sends: read the
- * file's real type from its bytes (finfo) and check it opens as an image.
- * It is saved under a new random name, so a visitor cannot choose the
- * name or overwrite another file.
- */
-$photo = $_FILES['photo'] ?? null;
-$photoPath = null;
-if ($photo && $photo['error'] !== UPLOAD_ERR_NO_FILE) {
-    if ($photo['error'] === UPLOAD_ERR_INI_SIZE || $photo['error'] === UPLOAD_ERR_FORM_SIZE || $photo['size'] > PHOTO_MAX_BYTES) {
-        invalid('photo', 'The photo is too big. Choose one up to 2 MB.');
-    }
-    if ($photo['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($photo['tmp_name'])) {
-        invalid('photo', 'The photo did not upload. Please try again.');
-    }
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($photo['tmp_name']);
-    if (!isset(PHOTO_TYPES[$mime]) || @getimagesize($photo['tmp_name']) === false) {
-        invalid('photo', 'Choose a JPG, PNG or WebP photo.');
-    }
-    if (!is_dir(PHOTO_DIR)) {
-        mkdir(PHOTO_DIR, 0755, true);
-    }
-    $fileName = bin2hex(random_bytes(16)) . '.' . PHOTO_TYPES[$mime];
-    if (!move_uploaded_file($photo['tmp_name'], PHOTO_DIR . $fileName)) {
-        throw new RuntimeException('Could not save the uploaded photo.');
-    }
-    $photoPath = 'uploads/community/' . $fileName;   // relative to the site root, like assets/img/...
-}
+/* ---------- 2. The photo (optional): save_uploaded_photo() in includes/api.php ---------- */
+$upload = save_uploaded_photo('photo', 'community');
+if (isset($upload['error'])) invalid('photo', $upload['error']);
+$photoPath = $upload['path'];
 
 /* ---------- 3. Save everything in one transaction ---------- */
 $pdo = db();
@@ -154,9 +121,7 @@ try {
     $pdo->commit();
 } catch (Throwable $error) {
     $pdo->rollBack();
-    if ($photoPath) {
-        @unlink(__DIR__ . '/../' . $photoPath);   // no post, so no orphan photo either
-    }
+    delete_uploaded_photo($photoPath);   // no post, so no orphan photo either
     throw $error;   // the handler in includes/api.php answers 500
 }
 

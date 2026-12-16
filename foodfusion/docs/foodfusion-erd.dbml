@@ -1,4 +1,4 @@
-// FoodFusion database ERD (34 tables, 41 relationships)
+// FoodFusion database ERD (34 tables, 42 relationships)
 // Paste into https://dbdiagram.io to get an editable diagram.
 // Types with a space in them (e.g. "INT UNSIGNED") are written in quotes.
 // Sections run in the same order as docs/foodfusion-erd.sql, so every table
@@ -357,13 +357,14 @@ Table events [headercolor: #5C7A3A, note: 'Cook with us carousel on the homepage
   host_member_id "INT UNSIGNED" [null, note: 'Team member who runs the class']
   cuisine_id "TINYINT UNSIGNED" [null, note: 'Cuisine the class cooks from']
   title "VARCHAR(100)" [not null]
-  title_it "VARCHAR(100)" [not null]
+  title_it "VARCHAR(100)" [null, note: 'Empty for events members add']
   description TEXT [null]
   event_date DATE [not null]
   start_time TIME [not null]
   location "VARCHAR(100)" [not null]
   capacity "SMALLINT UNSIGNED" [null, note: 'Seats; NULL = no limit (online classes)']
-  image_path "VARCHAR(255)" [null]
+  image_path "VARCHAR(255)" [null, note: 'NULL = the default event picture']
+  created_by_user_id "INT UNSIGNED" [null, note: 'Member who added the event with the pop-up; NULL for team events']
 }
 
 Table event_bookings [headercolor: #5C7A3A, note: '"Save my seat". Seats left = capacity - COUNT(*) here.'] {
@@ -483,6 +484,7 @@ Ref: news_articles.tag_id > news_tags.tag_id
 // 5. Events (4)
 Ref: events.host_member_id > team_members.member_id [delete: set null]
 Ref: events.cuisine_id > cuisines.cuisine_id [delete: set null]
+Ref: events.created_by_user_id > users.user_id [delete: set null]
 Ref: event_bookings.event_id > events.event_id [delete: cascade]
 Ref: event_bookings.user_id > users.user_id [delete: cascade]
 

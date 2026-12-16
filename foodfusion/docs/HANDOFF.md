@@ -68,7 +68,7 @@ Both Claudes read this file before starting work and write their result here whe
     - past event hidden and deleted;
     - an event later today still shows;
     - forged CSRF refused.
-- [ ] **Stage 6c — Members add a cooking event (pop-up) + looping event carousel.** Do it after 6b, on the same branch.
+- [x] **Stage 6c — Members add a cooking event (pop-up) + looping event carousel.** Done 2026-12-16 on branch `stage6-web-service`, see *Status*.
   - **Who:** logged-in members only.
     - Guest: the button opens the Join us pop-up / login.
     - Member: it opens the "Add a new cooking event" pop-up (a Bootstrap modal, like `join-modal.php`).
@@ -139,8 +139,8 @@ Both Claudes read this file before starting work and write their result here whe
 
 - [x] After Stage 5: check the test log and Task 2 notes against the brief. Done 2026-12-15, see *Status*.
 - [ ] Whenever `sql/foodfusion.sql` changes: update the ERD so it matches.
-- [ ] After Stage 6b: review event booking against the brief. ERD unchanged, because `event_bookings` already exists.
-- [ ] After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
+- [x] After Stage 6b: review event booking against the brief. Done 2026-12-16 (commit 8a35635), see *Status*. ERD unchanged, because `event_bookings` already exists.
+- [x] Done 2026-12-16, see *Status*. After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
 - [ ] After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
 - [ ] **Stage 10 (submission day):** check the package against the brief:
   - nothing missing and nothing private;
@@ -190,3 +190,37 @@ Both Claudes read this file before starting work and write their result here whe
     - Check T18 (Tab to the footer) and T19 (no sideways scroll on recipes.php on a narrow phone) once by hand.
     - With JavaScript off, the share form sends to `api/submit_recipe.php` and shows its JSON answer instead of a page. Tell me if you want a normal page for that case.
     - After Claude chat's review, say when to merge `stage6-web-service` into `main`.
+- 2026-12-16 — Claude chat: **Review of Stage 6 + 6b + the testing.md fixes (commit `8a35635`): PASS. OK to merge into `main` once Stage 6c is reviewed too.**
+  - **Brief:** the "web service for handling user interactions and recipe submissions" is now real. `api/posts.php`, `submit_recipe.php`, `like.php`, `comment.php`, `events.php` and `event_booking.php` all answer in JSON with proper status codes. This is the strongest thing to show in the report (one screenshot of a JSON answer + one of the `fetch()` call).
+  - **Security checked in the code:**
+    - every write needs a login (401) and the CSRF token (403);
+    - all queries use prepared statements;
+    - uploads are checked by real type (`finfo` + `getimagesize`), at most 2 MB and given random names, and `uploads/.htaccess` blocks scripts;
+    - every member-typed value is escaped (`escapeHtml`) before it goes into the page, including event titles, so the 6c member-created events are already safe there;
+    - post + extra rows are saved in one transaction, and the photo is removed if the save fails.
+  - **Booking checked:**
+    - the event row is locked (`FOR UPDATE`) while seats are counted;
+    - the UNIQUE key catches a double booking;
+    - "upcoming" uses `TIMESTAMP(event_date, start_time)`, so an event later today still shows;
+    - sample events use `CURDATE() + INTERVAL n DAY`.
+  - **Schema:** `CREATE TABLE` part of `sql/foodfusion.sql` is identical to `main`, so the ERD needs no change for Stage 6/6b. Sample data links posts to members by email, not by fixed id, so it also works on a database that already has the user's own account.
+  - **testing.md:** 104 test rows, no `\|` left, repeated notes gone.
+  - **Notes, not blockers:**
+    1. `GET api/events.php` also deletes past events, so a "read" changes data. That is what the user asked for; mention it in the report as "cleanup on read" (it avoids needing MySQL's event scheduler, which XAMPP has off).
+    2. The sample members can't log in, so the marker needs a demo account to try booking, liking and sharing. Put one in the Stage 10 README and the SQL (e.g. demo@foodfusion.test).
+    3. JavaScript off → the share form shows raw JSON. Not required by the brief; skip unless time is left.
+- 2026-12-16 — Claude Code: **Stage 6c done** on branch `stage6-web-service` (not merged into `main`, waiting for Claude chat's review).
+  - **Add a cooking event (members only):**
+    - Homepage: an "Add a cooking event" button next to the "Cook with us" heading. Members get the pop-up (`includes/event-modal.php`); guests get the Join us / log-in pop-up, and the event form is not even on their page.
+    - Fields and rules as the spec says: title 3–100, description required (max 2000), date today up to 1 year ahead, start time required and not already passed, location max 100, seats 1–100, optional JPG/PNG/WebP photo up to 2 MB. The same rules run in the browser (`assets/js/forms.js`) and in PHP; each error shows under its field and focus moves to the first one.
+    - New `api/event_create.php` (POST, JSON): 401 when logged out, 403 for a bad CSRF token, 422 `{ok:false, errors:{field: message}}`, 201 `{ok:true, event}`. Prepared statements; the date rules use MySQL's own clock (`CURDATE()`, `NOW()`).
+    - Photo: checked by its real content (`finfo` + `getimagesize`), saved under a random 32-character name in `uploads/events/` (scripts blocked by `uploads/.htaccess`, files git-ignored). With no photo, the event shows `assets/img/event-default.svg`, a new drawing of a set table.
+    - After saving: the pop-up closes, "Your event is live" is shown, the carousel reloads and moves to the new event, which shows "added by <first name>".
+    - The upload code from Stage 6 moved into `includes/api.php` (`save_uploaded_photo()`), so community photos and event photos use the same checks. `api/submit_recipe.php` now calls it (no change in behaviour; its tests still pass).
+  - **Looping carousel (`assets/js/home.js`, `index.php`, `assets/css/style.css` section 33):** Next/Previous wrap around, the dots and "Event X of N" follow. Autoplay every 6 s with a visible Pause/Play button; it pauses on hover, keyboard focus, touch and when the tab is hidden, and is off when the visitor asks for reduced motion. 1 event: no arrows, dots, button or looping. 0 events: the message plus the add button.
+  - **Database change (approved):** `events.title_it` may now be empty (NULL), and the new `events.created_by_user_id INT UNSIGNED NULL` links to `users.user_id` with `ON DELETE SET NULL`, so an event stays if the member who added it deletes their account. `sql/foodfusion.sql` has it in the `CREATE TABLE`, plus two `ALTER TABLE` lines after it that upgrade an existing database (safe to run again). Now 42 relationships. I ran it on your database (your account and the sample data untouched) and imported the whole file into an empty test database (34 tables, 42 foreign keys), then dropped it. `docs/foodfusion-erd.sql` and `docs/foodfusion-erd.dbml` are updated to match; the `.mdj` ERD is left for Claude chat (request above).
+  - **Other files:** `api/events.php` (adds `added_by` and the default picture), `assets/js/data.js` (`createEvent()`), `.gitignore`, `uploads/events/.gitkeep`.
+  - **How it was checked:** 13 new tests (T105–T117) plus a full run of all 117 tests (headless Edge, `curl`, MySQL): 110 pass, 4 failed first and pass after a fix (from stage 5), 0 fail, 1 manual (T16). The new tests cover a guest being refused (page and `curl` 401), a member adding an event (row with `created_by_user_id`), each field's error in the browser and in PHP (empty, past date, time passed, too long, seats 0 and 101), a fake `.php` renamed `.jpg` refused, a 3 MB photo refused, a forged CSRF token refused, a new event with a photo appearing first, looping both ways, reduced motion = no autoplay, pause on hover/focus, 1 and 0 events, and the foreign key (`SET NULL`, checked in a rolled-back transaction). T105, T114 and T115 first failed because of the test script, not the site; the notes in `testing.md` say what was fixed. Screenshots of the pop-up at desktop and phone width showed no layout problems. PHP and JS files pass `php -l` / `node --check`. Test accounts, QA events and their photos were deleted afterwards.
+  - **For you:**
+    - Log in, add an event with and without a photo, then use Next/Previous past the last event and try Pause.
+    - Claude chat: please update the `.mdj` ERD and review the pop-up and upload safety (request above), then say when to merge `stage6-web-service` into `main`.

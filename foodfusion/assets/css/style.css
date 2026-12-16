@@ -2663,3 +2663,60 @@ a.like-btn:hover { background: var(--ff-navy); color: var(--ff-cream); }
 /* Share section: "log in first" card for guests, "Posting as" line for members */
 .share-login__it { margin: 0 0 4px; font-family: var(--ff-italian); font-style: italic; font-size: 1.5rem; color: var(--ff-red); }
 .share-as { font-size: 1.0625rem; }
+
+
+/* 33. ADD A COOKING EVENT + LOOPING EVENTS CAROUSEL (stage 6c) --------- */
+
+/* Heading row: "Event X of N" and the add button sit on the right */
+.events-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.events-message { margin: 18px 0 0; }
+.events-message .bi { color: var(--ff-leaf); }
+.events-message:focus { outline: none; }
+
+/* Dots with the Pause / Play button beside them */
+.event-stage__middle { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; }
+.event-stage__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--ff-navy);
+  border-radius: var(--ff-radius-pill);
+  background: var(--ff-cream);
+  color: var(--ff-navy);
+  font-weight: 700;
+  cursor: pointer;
+}
+.event-stage__play:hover { background: var(--ff-navy); color: var(--ff-cream); }
+
+/* One event: nothing to move to, so no arrows, dots or Pause button */
+.event-stage--single .event-stage__arrow,
+.event-stage--single .event-stage__middle { display: none; }
+.event-stage--single .event-stage__row { grid-template-columns: minmax(0, 1fr); }
+
+.event-poster__by { font-weight: 400; opacity: 0.9; }
+
+/* The pop-up: same frame as the Join us pop-up, one column */
+.event-modal .modal-content {
+  overflow: hidden;
+  border: 3px solid var(--ff-navy);
+  border-radius: var(--ff-radius-card);
+  background: var(--ff-cream);
+  box-shadow: 10px 10px 0 var(--ff-navy);
+}
+.event-modal__head {
+  position: relative;
+  padding: 28px 80px 22px 32px;     /* clear of the close button */
+  background: var(--ff-marine);
+  color: var(--ff-cream);
+}
+.event-modal__title { font-family: var(--ff-display); font-weight: 400; font-size: 2.1rem; line-height: 1.05; margin: 0 0 4px; }
+.event-modal__body { padding: 24px 32px 28px; }
+.event-modal__lead { margin: 0 0 16px; }
+.event-modal__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+@media (max-width: 575.98px) {
+  .event-modal__head { padding: 22px 70px 18px 20px; }
+  .event-modal__title { font-size: 1.7rem; }
+  .event-modal__body { padding: 20px; }
+}

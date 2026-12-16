@@ -7,7 +7,8 @@
    From the database, through the web service (the PHP files in api/):
      community posts, comments and likes   api/posts.php, api/like.php,
                                            api/comment.php, api/submit_recipe.php
-     upcoming events and seat bookings     api/events.php, api/event_booking.php
+     upcoming events and seat bookings     api/events.php, api/event_booking.php,
+                                           api/event_create.php
 
    Still written here in JavaScript (stage 9 moves them to MySQL):
      recipes, regions, news, team and resources. Their field names are
@@ -675,4 +676,11 @@ async function getEvents() {
 /* action: 'book' or 'cancel'. Returns { booked, seats_left, message }. */
 async function bookEvent(eventId, action) {
   return apiPost('api/event_booking.php', { event_id: eventId, action });
+}
+
+/* A member adds an event (formData from the pop-up, with the photo if one
+   was chosen). Returns { event, message }; a 422 error has data.errors,
+   one message per wrong field. */
+async function createEvent(formData) {
+  return apiPost('api/event_create.php', formData);
 }

@@ -76,6 +76,65 @@ function text_length(string $text): int
     return mb_strlen($text, 'UTF-8');
 }
 
+/* ---------- Photo uploads (community posts and events) ----------
+ * Never trust the file name or the type the browser sends: the file's real
+ * type is read from its bytes (finfo) and it must open as an image. It is
+ * saved under a new random name, so a visitor cannot choose the name or
+ * overwrite another file. uploads/.htaccess stops any script in uploads/
+ * from running.
+ *
+ * Returns ['path' => 'uploads/<folder>/<random>.jpg'], ['path' => null] when
+ * no photo was sent, or ['error' => 'A message for the visitor'].
+ */
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;   // 2 MB, as the forms say
+const PHOTO_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+const DEFAULT_EVENT_IMAGE = 'assets/img/event-default.svg';   // events added without a photo
+
+function save_uploaded_photo(string $field, string $folder): array
+{
+    $photo = $_FILES[$field] ?? null;
+    if (!$photo || $photo['error'] === UPLOAD_ERR_NO_FILE) {
+        return ['path' => null];
+    }
+    if (in_array($photo['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $photo['size'] > PHOTO_MAX_BYTES) {
+        return ['error' => 'The photo is too big. Choose one up to 2 MB.'];
+    }
+    if ($photo['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($photo['tmp_name'])) {
+        return ['error' => 'The photo did not upload. Please try again.'];
+    }
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($photo['tmp_name']);
+    if (!isset(PHOTO_TYPES[$mime]) || @getimagesize($photo['tmp_name']) === false) {
+        return ['error' => 'Choose a JPG, PNG or WebP photo.'];
+    }
+
+    $dir = __DIR__ . "/../uploads/$folder/";
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    $fileName = bin2hex(random_bytes(16)) . '.' . PHOTO_TYPES[$mime];
+    if (!move_uploaded_file($photo['tmp_name'], $dir . $fileName)) {
+        throw new RuntimeException('Could not save the uploaded photo.');
+    }
+    return ['path' => "uploads/$folder/$fileName"];   // relative to the site root, like assets/img/...
+}
+
+/* Delete a photo saved above, e.g. when the database insert failed */
+function delete_uploaded_photo(?string $path): void
+{
+    if ($path && str_starts_with($path, 'uploads/')) {
+        @unlink(__DIR__ . '/../' . $path);
+    }
+}
+
+/* A request bigger than PHP's post_max_size arrives with an empty $_POST,
+   which would look like a missing CSRF token. Say what really happened. */
+function refuse_oversized_request(): void
+{
+    if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        json_error('The photo is too big. Choose one up to 2 MB.', 413, ['field' => 'photo', 'errors' => ['photo' => 'The photo is too big. Choose one up to 2 MB.']]);
+    }
+}
+
 /* Any error we did not plan for: log it, give the visitor a short message. */
 set_exception_handler(function (Throwable $error): void {
     error_log('FoodFusion API: ' . $error->getMessage());

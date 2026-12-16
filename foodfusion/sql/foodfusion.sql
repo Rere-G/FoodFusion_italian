@@ -1,4 +1,4 @@
--- FoodFusion database: install script (34 tables, 41 relationships)
+-- FoodFusion database: install script (34 tables, 42 relationships)
 --
 -- How to run it (XAMPP, with MySQL started in the Control Panel):
 --   phpMyAdmin > Import > choose this file > Import
@@ -303,17 +303,28 @@ CREATE TABLE IF NOT EXISTS events (
   host_member_id INT UNSIGNED NULL,
   cuisine_id TINYINT UNSIGNED NULL,
   title VARCHAR(100) NOT NULL,
-  title_it VARCHAR(100) NOT NULL,
+  title_it VARCHAR(100) NULL,
   description TEXT NULL,
   event_date DATE NOT NULL,
   start_time TIME NOT NULL,
   location VARCHAR(100) NOT NULL,
   capacity SMALLINT UNSIGNED NULL,
   image_path VARCHAR(255) NULL,
+  created_by_user_id INT UNSIGNED NULL,
   PRIMARY KEY (event_id),
   FOREIGN KEY (host_member_id) REFERENCES team_members (member_id) ON DELETE SET NULL,
-  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id) ON DELETE SET NULL
+  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id) ON DELETE SET NULL,
+  CONSTRAINT fk_events_created_by FOREIGN KEY (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Stage 6c upgrade for a database imported before it: members can add events
+-- (created_by_user_id) and do not type an Italian title (title_it may be NULL).
+-- IF NOT EXISTS makes these lines do nothing on a new or already upgraded database.
+ALTER TABLE events
+  MODIFY title_it VARCHAR(100) NULL,
+  ADD COLUMN IF NOT EXISTS created_by_user_id INT UNSIGNED NULL AFTER image_path;
+ALTER TABLE events
+  ADD CONSTRAINT fk_events_created_by FOREIGN KEY IF NOT EXISTS (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS event_bookings (
   booking_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
