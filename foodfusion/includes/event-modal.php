@@ -13,7 +13,9 @@ $limits = db()->query('SELECT CURDATE() AS today, CURDATE() + INTERVAL 1 YEAR AS
 ?>
 <div class="modal fade event-modal" id="eventModal" tabindex="-1" aria-labelledby="eventModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
+    <!-- The form is the modal content, so the fields scroll in .modal-body while the
+         heading and the buttons in .modal-footer stay on screen (modal-dialog-scrollable) -->
+    <form id="eventForm" class="modal-content" action="api/event_create.php" method="post" enctype="multipart/form-data" novalidate>
       <div class="event-modal__head">
         <div>
           <h2 class="event-modal__title" id="eventModalTitle">Add a new cooking event</h2>
@@ -24,7 +26,7 @@ $limits = db()->query('SELECT CURDATE() AS today, CURDATE() + INTERVAL 1 YEAR AS
         </button>
       </div>
 
-      <form id="eventForm" class="event-modal__body" action="api/event_create.php" method="post" enctype="multipart/form-data" novalidate>
+      <div class="modal-body event-modal__body">
         <p class="event-modal__lead">Running a class, a cook-along or a supper club? Add it here and other members can save a seat.</p>
         <div class="row g-3">
           <div class="col-12 ff-field">
@@ -74,12 +76,13 @@ $limits = db()->query('SELECT CURDATE() AS today, CURDATE() + INTERVAL 1 YEAR AS
           </div>
         </div>
 
-        <div class="event-modal__actions">
-          <button type="submit" class="ff-btn ff-btn--primary ff-btn--lg"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Add the event</button>
-          <button type="button" class="ff-btn ff-btn--outline" data-bs-dismiss="modal">Cancel</button>
-        </div>
+      </div>
+
+      <div class="modal-footer event-modal__actions">
         <p class="form-status form-status--box" id="eventFormStatus" role="status" aria-live="polite"></p>
-      </form>
-    </div>
+        <button type="button" class="ff-btn ff-btn--outline" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="ff-btn ff-btn--primary ff-btn--lg"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Add the event</button>
+      </div>
+    </form>
   </div>
 </div>

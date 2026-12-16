@@ -2698,8 +2698,8 @@ a.like-btn:hover { background: var(--ff-navy); color: var(--ff-cream); }
 .event-poster__by { font-weight: 400; opacity: 0.9; }
 
 /* The pop-up: same frame as the Join us pop-up, one column */
+/* No overflow rule here: modal-dialog-scrollable makes .modal-body the part that scrolls */
 .event-modal .modal-content {
-  overflow: hidden;
   border: 3px solid var(--ff-navy);
   border-radius: var(--ff-radius-card);
   background: var(--ff-cream);
@@ -2714,9 +2714,12 @@ a.like-btn:hover { background: var(--ff-navy); color: var(--ff-cream); }
 .event-modal__title { font-family: var(--ff-display); font-weight: 400; font-size: 2.1rem; line-height: 1.05; margin: 0 0 4px; }
 .event-modal__body { padding: 24px 32px 28px; }
 .event-modal__lead { margin: 0 0 16px; }
-.event-modal__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.event-modal__actions { flex-wrap: wrap; gap: 12px; padding: 14px 32px; border-top: 3px solid var(--ff-navy); background: var(--ff-cream); }
+.event-modal__actions > * { margin: 0; }
+.event-modal__actions .form-status { flex: 1 1 100%; margin: 0; text-align: left; }
 @media (max-width: 575.98px) {
   .event-modal__head { padding: 22px 70px 18px 20px; }
   .event-modal__title { font-size: 1.7rem; }
   .event-modal__body { padding: 20px; }
+  .event-modal__actions { padding: 12px 20px; }
 }
