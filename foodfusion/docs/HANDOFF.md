@@ -18,8 +18,12 @@ Both Claudes read this file before starting work and write their result here whe
 
 <!-- Write: APPROVED / REJECTED / CHANGE: ..., with the date. Example:
 - 2026-12-15 — Stage 5: APPROVED -->
+- 2026-12-16 — Stage 5: APPROVED
+- 2026-12-16 — Fix the two testing.md issues: APPROVED
+- 2026-12-16 — Stage 6 (JSON web service in api/): APPROVED
+- 2026-12-16 — Stage 6b (event booking, members only): APPROVED
 
-- _(none yet)_
+- - 2026-12-16 — Stage 6c (members add events by pop-up + looping carousel, incl. the events table change): APPROVED
 
 ## Requests for Claude Code
 
@@ -27,15 +31,122 @@ Both Claudes read this file before starting work and write their result here whe
   - Fill in `docs/testing.md` (actual result, pass/fail) and add tests for registration, login, password hashing, account lockout and password reset.
   - Write short notes on how Task 2 is met (password encryption 5 marks, lockout 5 marks), pointing to the code lines.
 - [ ] **Stages 6–9** (each waits for your OK):
-  - [ ] Stage 6 — Community cookbook saved to the database (posts, photo uploads, likes, comments).
+  - [x] Stage 6 — Community cookbook saved to the database (posts, photo uploads, likes, comments). Done 2026-12-16 on branch `stage6-web-service`, see *Status*.
   - [ ] Stage 7 — Contact form saved (`contact_messages`, `recipe_requests`, `feedback`).
   - [ ] Stage 8 — Real password reset (`password_resets`, one-time link valid 30 minutes).
   - [ ] Stage 9 — Site content (recipes, events, news, team, resources) read from MySQL instead of `data.js`. Optional.
+- [x] **Stage 6b — Event booking ("Save my seat"), members only.** Done 2026-12-16 on branch `stage6-web-service`, see *Status*.
+  - **Database:** use the table that already exists, `event_bookings` (event_id, user_id, booked_at, one booking per member per event, deleted with its event). Do **not** add a new table, so the ERD stays the same.
+  - **Sample events:**
+    - Add 6 events to `sql/foodfusion.sql` (they are only in `data.js` now), with a capacity of 12–20 seats.
+    - Use **dates relative to the import day**, e.g. `CURDATE() + INTERVAL 5 DAY`. Fixed dates would all be in the past and deleted by the time the marker opens the site, leaving the carousel empty.
+  - **Upcoming only:**
+    - Show an event while `TIMESTAMP(event_date, start_time) >= NOW()`.
+    - Not `event_date >= NOW()`: that compares the date at midnight, so an event at 18:30 today would vanish in the morning.
+  - **Delete past events:**
+    - At the start of `api/events.php`, run `DELETE FROM events WHERE TIMESTAMP(event_date, start_time) < NOW()`. Their bookings go with them (ON DELETE CASCADE).
+    - Do it in PHP, not a MySQL scheduled event. XAMPP has the event scheduler off by default, so it wouldn't run on the marker's computer.
+  - **Web service (JSON):**
+    - `GET api/events.php`: upcoming events, sorted by date, each with `seats_left` and `booked_by_me`.
+    - `POST api/event_booking.php` with `event_id` and `action` (book or cancel):
+      - needs a login (else 401 JSON) and the CSRF token (else 403);
+      - refuses a past or full event;
+      - counts seats inside a transaction with `SELECT ... FOR UPDATE` on the event, so two people can't take the last seat;
+      - a second booking by the same member is caught by the UNIQUE key (error 23000) and answered "already booked";
+      - returns `{ok, booked, seats_left, message}`.
+  - **Homepage carousel:**
+    - Load events from `api/events.php` instead of `data.js`.
+    - Button by state: guest = "Log in to save a seat" (goes to login.php); member = "Save my seat"; booked = "You're booked" with a "Cancel" link; full = "Fully booked" (disabled).
+    - Show the seats left.
+    - With no events, show "No upcoming events right now. Check back soon."
+  - **Tests (add to testing.md):**
+    - guest can't book (page and curl);
+    - member books (row in event_bookings);
+    - double booking refused;
+    - cancel;
+    - full event refused;
+    - past event hidden and deleted;
+    - an event later today still shows;
+    - forged CSRF refused.
+- [ ] **Stage 6c — Members add a cooking event (pop-up) + looping event carousel.** Do it after 6b, on the same branch.
+  - **Who:** logged-in members only.
+    - Guest: the button opens the Join us pop-up / login.
+    - Member: it opens the "Add a new cooking event" pop-up (a Bootstrap modal, like `join-modal.php`).
+  - **Button:** "Add a cooking event", in the homepage events section ("Cook with us"), next to the heading.
+  - **Form fields:**
+    - Event title: required, 3–100 characters.
+    - Description: required, up to 2,000 characters.
+    - Date: required, today or later, at most 1 year ahead.
+    - Start time: required. Date + time must be in the future.
+    - Location: required, up to 100 characters, e.g. "Online live class" or "Community kitchen".
+    - Seats: required, 1–100.
+    - Photo: optional, JPG/PNG/WebP, up to 2 MB.
+  - **Checks:** the same rules run in the browser (`forms.js` style) and again in PHP. Errors appear under each field, and focus moves to the first error.
+  - **Database change (Claude chat updates the ERD afterwards):**
+    - `events.created_by_user_id INT UNSIGNED NULL`, FK to `users(user_id)` ON DELETE SET NULL. It records which member added the event; `host_member_id` stays for team events.
+    - `events.title_it` becomes `NULL` (members don't type an Italian title; the card hides the Italian line when it is empty).
+    - Update `sql/foodfusion.sql` **and** `docs/foodfusion-erd.sql` / `.dbml`.
+  - **Web service:** `POST api/event_create.php` (multipart form data).
+    - Needs a login (else 401 JSON) and the CSRF token (else 403).
+    - Uses prepared statements.
+    - Returns `{ok, event}` or `{ok:false, errors:{field: message}}` with status 422.
+  - **Photo upload safety (same rules as community photos):**
+    - Check the real type with `finfo`, not the file name.
+    - Size at most 2 MB.
+    - Save with a random name in `uploads/events/`.
+    - Block PHP from running in `uploads/` (`.htaccess`).
+    - With no photo, use a default event image.
+  - **After saving:** close the pop-up, show "Your event is live", reload the carousel from `api/events.php` and move to the new event (events stay sorted by date).
+  - **Looping carousel:**
+    - "Next" on the last event goes to the first, and "Previous" on the first goes to the last. The dots and "Event X of N" follow.
+    - Autoplay every 6 seconds is optional. If you add it: pause on hover, keyboard focus and touch; add a visible Pause/Play button (needed for accessibility, WCAG 2.2.2); no autoplay when the user prefers reduced motion.
+    - With 0 events: the "No upcoming events" message plus the add button. With 1 event: no arrows, no looping.
+  - **Tests (add to testing.md):**
+    - guest can't add (page and curl → 401);
+    - member adds an event (row in `events` with `created_by_user_id`);
+    - each field's error (empty, past date, too long, seats 0/101);
+    - a fake image (a `.php` renamed to `.jpg`) refused;
+    - a 3 MB photo refused;
+    - forged CSRF refused;
+    - the new event appears in the carousel;
+    - looping both ways;
+    - reduced motion means no autoplay.
+- [ ] **Stage 10 — Submission package. The user does this themselves on submission day.** This is their checklist. Claude Code only helps with a step when asked, and does nothing here before that.
+  - **Before starting:** every stage is merged into `main`, and the user has checked the site works. Tag the commit `v1.0-submission`.
+  - **Never clean the working project.** Build from a fresh copy of `main` into a separate folder `submission/` (add it to `.gitignore`).
+  - **The folder holds:**
+    - `foodfusion/`: the website only.
+    - `database/foodfusion.sql`: one file with the schema **and** the sample data (recipes, events, a demo member), so it imports into an empty XAMPP in one step.
+    - `README.txt`: how to run it. Copy to `C:\xampp\htdocs\`, start Apache and MySQL, import the SQL in phpMyAdmin, open `http://localhost/foodfusion/`. Also the demo login.
+    - `erd/`: the StarUML `.mdj` and the PNG pages.
+  - **Leave out:**
+    - `.git`, `CLAUDE.md`, `HANDOFF.md`, `docs/task2-security.md` (its content goes in the report).
+    - Test scripts, logs, `.vscode`, `node_modules`, `.gitkeep`.
+    - Old ERD drafts (draw.io SQL, DBML) and unused images or files.
+  - **Code clean-up, copy only:**
+    - Remove `console.log`, `var_dump` and leftover debug code, and dead commented-out code.
+    - Remove comments that are no longer true ("phase 2", "demo", "TODO", "placeholder") and any page text that promises something not built.
+    - Give each PHP/JS/CSS file a short header: student name, student number, file purpose.
+    - Every link and path relative (no `C:\...`), so the site runs from `localhost/foodfusion/`.
+    - `db.php` stays on XAMPP's default root account with no password.
+  - **Prove it runs directly** (the brief fails media that cannot run directly):
+    - On XAMPP, drop the `foodfusion` database, import `database/foodfusion.sql`, and copy the package `foodfusion/` into htdocs.
+    - Re-run the key tests: register, login, lockout, password reset, contact form, community post, downloads, web service JSON.
+    - Report any failure; do not hide it.
+  - **Zip:** `<StudentNumber>_<Name>_FoodFusion.zip`. List its contents and size in *Status*.
 
 ## Requests for Claude chat
 
 - [x] After Stage 5: check the test log and Task 2 notes against the brief. Done 2026-12-15, see *Status*.
 - [ ] Whenever `sql/foodfusion.sql` changes: update the ERD so it matches.
+- [ ] After Stage 6b: review event booking against the brief. ERD unchanged, because `event_bookings` already exists.
+- [ ] After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
+- [ ] After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
+- [ ] **Stage 10 (submission day):** check the package against the brief:
+  - nothing missing and nothing private;
+  - the ERD matches the exported SQL;
+  - testing table final;
+  - the report checklist: name and student number in every page header; word count in the header and on the cover sheet, max 1,100; justified and double-spaced; code and screenshots for each task; Harvard references; Statement and Confirmation of Own Work form.
 
 ## Status
 
@@ -61,3 +172,21 @@ Both Claudes read this file before starting work and write their result here whe
     - Suggested order: 6 → 8 → 7 → 9 (9 optional).
   - **For the report:** `task2-security.md` is too long for a 1,000-word report. Use its tables (text inside tables is not counted in the word count), one short paragraph on hashing vs encryption, and screenshots of `login.php` lines 62–104 and of a `$2y$10$` hash in phpMyAdmin.
   - **Git:** safe to commit now. No real secrets (`db.php` uses XAMPP's default root account with no password).
+- 2026-12-16 — Claude Code: **testing.md fixes, Stage 6 and Stage 6b done** on branch `stage6-web-service` (not merged into `main`, waiting for Claude chat's review). `task2-secure-login` was merged into `main` first and pushed.
+  - **Your two answers (asked before building):** sample posts get fictional sample members who cannot log in, and posting, liking, commenting and booking are members only.
+  - **testing.md fixes:** the 10 repeated "Issue and fix" notes now appear once; every `\|` separator is now ";". The generator that caused the repeats was replaced, and a second run gives the same file.
+  - **Stage 6, the web service (JSON):**
+    - New `api/posts.php` (GET: all posts with likes, comments and type details), `api/submit_recipe.php` (POST: recipe, tip or story with an optional photo), `api/like.php`, `api/comment.php`, and `includes/api.php` (shared JSON answers, 401 / 403 / 405 / 422 checks).
+    - Every POST needs a login (401) and the CSRF token (403); the server checks every field again (422 names the field). A post and its extra rows are saved in one transaction.
+    - Photos: checked by their real content (finfo), up to 2 MB, saved under a random name in `uploads/community/`. `uploads/.htaccess` stops anything there from running as a script. Uploaded photos are git-ignored.
+    - `community.php` and `assets/js/community.js`: guests see the feed with "Log in to share" prompts; members post without a name field (it comes from the account). Posts, likes and comments now stay after a reload.
+    - `assets/js/data.js`: the posts, comments and events arrays were removed; the functions call the web service. `includes/header.php` adds a `csrf-token` meta tag for it (the Task 2 notes now point to line 103 instead of 102).
+  - **Stage 6b, event booking:** `api/events.php` (GET: deletes events that have started, then lists the rest with `seats_left` and `booked_by_me`) and `api/event_booking.php` (POST book / cancel: `SELECT ... FOR UPDATE`, full and past events refused, a double booking caught by the UNIQUE key). The homepage carousel (`assets/js/home.js`) loads events from it and shows the button for guests, members, booked members and full events, plus seats left and "No upcoming events right now. Check back soon."
+  - **Database:** no table changed. `sql/foodfusion.sql` has a new SAMPLE DATA section (INSERT IGNORE, safe to re-run): the 4 regions, 8 fictional members (password_hash '!', so no one can log in as them), the 9 posts with comments and likes, and the 6 events dated from the import day (`CURDATE() + INTERVAL n DAY`, capacity 12–20). I imported it into your database; your own account was not touched.
+  - **Other files:** `assets/css/style.css` (section 32), `assets/js/main.js` (`parseDate` accepts date-times), `.gitignore`.
+  - **How it was checked:** all 104 tests in `testing.md` were run (headless Edge, `curl`, MySQL), including 21 new ones (T84–T104) and the updated community tests (T36–T39, T60). Result: 97 pass, 4 failed first and pass after a fix (from stage 5), 0 fail, 1 manual (T16). In the full run T18 and T19 failed once, then passed 3 times out of 3 on their own; the notes say so. Screenshots of the booking states and the guest and member community pages, at desktop and phone width, showed no layout problems. Test accounts, posts, photos, bookings and QA events were deleted afterwards.
+  - **For you:**
+    - Log in and try it: book a seat on the homepage, share a recipe with a photo, like and comment. Then reload: everything should still be there.
+    - Check T18 (Tab to the footer) and T19 (no sideways scroll on recipes.php on a narrow phone) once by hand.
+    - With JavaScript off, the share form sends to `api/submit_recipe.php` and shows its JSON answer instead of a page. Tell me if you want a normal page for that case.
+    - After Claude chat's review, say when to merge `stage6-web-service` into `main`.

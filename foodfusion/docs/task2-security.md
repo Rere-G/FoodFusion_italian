@@ -42,7 +42,7 @@ Task 2 asks for registration and login with **password encryption (5 marks)** an
 | Session hijacking | New session id at login and logout; cookie is HttpOnly and SameSite=Lax; strict mode ignores made-up ids | `includes/auth.php` lines 13–22, 58, 65 | T71, T80 |
 | Logging members out from another site | Logout only works as a POST with the token, never as a plain link | `logout.php` line 10 | T80 |
 | Finding out who has an account | Same "Wrong email or password" for an unknown email and a wrong password; a dummy hash is still checked so both take the same time | `login.php` lines 21–23, 76, 113, 121 | T73 |
-| Script injection (XSS) | Everything a member typed is printed with `htmlspecialchars()` | e.g. `includes/header.php` line 102 | T83 |
+| Script injection (XSS) | Everything a member typed is printed with `htmlspecialchars()` | e.g. `includes/header.php` line 103 | T83 |
 
 ## 4. Not done yet
 

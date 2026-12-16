@@ -71,7 +71,8 @@ async function setupHomeCookAlong() {
 /* ---------- 3. Postcard stories -------------------------------------- */
 
 async function renderStories() {
-  const stories = await getPosts('story');
+  const stories = await getPosts('story').catch(() => []);   // the database is down: leave the section as it is
+  if (!stories.length) return;
   const tilts = ['-2deg', '1.5deg', '-1deg'];
   document.getElementById('storyList').innerHTML = stories
     .slice(0, 3)
@@ -88,6 +89,10 @@ async function renderStories() {
  * so the row slides as one; clicking a peek card jumps to that event.
  * The peek cards repeat events that have their own slide, so they are
  * hidden from screen readers and the Tab key (the arrows and dots do the job).
+ *
+ * Events come from the database (api/events.php: only events that have
+ * not started). Members save or cancel a seat through
+ * api/event_booking.php; guests are sent to the login page.
  */
 
 /* A real photo when the event has one, the drawn placeholder otherwise */
@@ -111,11 +116,38 @@ function eventSlideHtml(event) {
         <h3 class="event-poster__title">${escapeHtml(event.title)}</h3>
         <p><time datetime="${event.event_date}T${event.start_time}">${escapeHtml(event.location)}, ${event.start_time}</time></p>
         <div class="event-slide__actions">
-          ${'member' in document.body.dataset ? '' : '<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-bs-toggle="modal" data-bs-target="#joinModal">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>'}
+          <div class="event-booking" data-event-booking="${event.id}">${eventBookingHtml(event)}</div>
           ${shareMenuHtml({ title: event.title, text: `${dateText}, ${event.location}`, path: 'index.php#eventsTitle' }, 'share-btn share-btn--poster')}
         </div>
+        <p class="event-booking__status" data-event-status="${event.id}" role="status" aria-live="polite" tabindex="-1"></p>
       </div>
     </article>`;
+}
+
+/* "8 of 16 seats left". Events with no limit (capacity null) show nothing. */
+function seatsHtml(event) {
+  if (event.seats_left === null) return '';
+  const text = event.seats_left === 0 ? 'No seats left'
+    : event.seats_left === 1 ? 'Last seat left!'
+    : `${event.seats_left} of ${event.capacity} seats left`;
+  return `<span class="event-seats${event.seats_left <= 3 ? ' event-seats--low' : ''}"><i class="bi bi-person-fill" aria-hidden="true"></i> ${text}</span>`;
+}
+
+/* The button changes with who is looking and the event's state */
+function eventBookingHtml(event) {
+  const title = escapeHtml(event.title);
+  let action;
+  if (!('member' in document.body.dataset)) {                // guest
+    action = `<a class="ff-btn ff-btn--sable ff-btn--lg" href="login.php">Log in to save a seat <i class="bi bi-arrow-right" aria-hidden="true"></i></a>`;
+  } else if (event.booked_by_me) {                            // member with a seat
+    action = `<span class="event-booked"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> You're booked</span>
+      <button type="button" class="link-button event-cancel" data-cancel-event="${event.id}" aria-label="Cancel your seat at ${title}">Cancel</button>`;
+  } else if (event.seats_left === 0) {                        // full
+    action = `<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" disabled>Fully booked</button>`;
+  } else {                                                    // member, seats free
+    action = `<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-book-event="${event.id}" aria-label="Save my seat at ${title}">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>`;
+  }
+  return action + seatsHtml(event);
 }
 
 function eventPeekHtml(event, index, sliver) {
@@ -132,11 +164,24 @@ function eventPeekHtml(event, index, sliver) {
 }
 
 async function setupEvents() {
-  const allEvents = await getEvents();
   const root = document.getElementById('eventsCarousel');
   const status = document.getElementById('eventsStatus');
-  const count = allEvents.length;
-  if (!root || !count || typeof bootstrap === 'undefined') return;
+  if (!root || typeof bootstrap === 'undefined') return;
+
+  let allEvents;
+  try {
+    allEvents = await getEvents();                     // data.js -> api/events.php
+  } catch (error) {
+    allEvents = null;
+  }
+  const count = allEvents ? allEvents.length : 0;
+  if (!count) {
+    root.classList.add('event-stage--empty');
+    root.querySelector('.carousel-inner').innerHTML = `<p class="event-empty">${allEvents
+      ? 'No upcoming events right now. Check back soon.'
+      : 'We could not load the events. Please try again later.'}</p>`;
+    return;
+  }
 
   root.querySelector('.carousel-inner').innerHTML = allEvents.map((event, i) => `
     <div class="carousel-item${i === 0 ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${count}">
@@ -155,14 +200,46 @@ async function setupEvents() {
   announce(0);
   root.addEventListener('slid.bs.carousel', event => announce(event.to));
   bootstrap.Carousel.getOrCreateInstance(root, { interval: false, ride: false, wrap: true, touch: true, keyboard: true });
+
+  // Save my seat / Cancel (one listener for every slide)
+  root.addEventListener('click', async click => {
+    const button = click.target.closest('[data-book-event], [data-cancel-event]');
+    if (!button) return;
+    const booking = button.dataset.bookEvent ? 'book' : 'cancel';
+    const id = Number(button.dataset.bookEvent || button.dataset.cancelEvent);
+    const event = allEvents.find(e => e.id === id);
+    const message = root.querySelector(`[data-event-status="${id}"]`);
+    button.disabled = true;
+
+    try {
+      const result = await bookEvent(id, booking);   // data.js -> api/event_booking.php
+      event.booked_by_me = result.booked;
+      event.seats_left = result.seats_left;
+      message.textContent = result.message;
+    } catch (error) {
+      // 409 says why (full, started, already booked) and sends the latest state
+      if (error.data && 'booked' in error.data) {
+        event.booked_by_me = error.data.booked;
+        event.seats_left = error.data.seats_left;
+      }
+      message.innerHTML = error.status === 401
+        ? 'Your session has ended. <a href="login.php">Log in again</a> to save a seat.'
+        : escapeHtml(error.message);
+    }
+
+    const area = root.querySelector(`[data-event-booking="${id}"]`);
+    area.innerHTML = eventBookingHtml(event);
+    // Keep the keyboard in the same place: on the new button, or the message
+    (area.querySelector('button:not([disabled]), a') || message).focus();
+  });
 }
 
 
 /* ---------- 5. Mission counters -------------------------------------- */
 /* Live totals from data.js, then a count-up from 0 when they come into view */
 async function setupMissionStats() {
-  const [allRecipes, allPosts] = await Promise.all([getRecipes(), getPosts()]);
-  const totals = { recipes: allRecipes.length, posts: allPosts.length };
+  const [allRecipes, allPosts] = await Promise.all([getRecipes(), getPosts().catch(() => null)]);
+  const totals = { recipes: allRecipes.length, posts: allPosts ? allPosts.length : 0 };
   const counters = document.querySelectorAll('[data-count]');
   counters.forEach(el => {
     if (el.dataset.stat) el.dataset.count = totals[el.dataset.stat];

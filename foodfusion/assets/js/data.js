@@ -1,18 +1,17 @@
 /* =====================================================================
-   data.js: placeholder data for phase 1.
+   data.js: where every page gets its data.
 
-   The shape of every object matches what the PHP web service will
-   return as JSON in phase 2, and field names are snake_case so they
-   match the MySQL columns.
+   The rest of the site NEVER reads data directly. It calls the get...()
+   and write functions in this file, which are all `async`.
 
-   The rest of the site NEVER reads these arrays directly. It calls the
-   get...() functions at the bottom. They are `async` already, so in
-   phase 2 only the body of each function changes, for example:
+   From the database, through the web service (the PHP files in api/):
+     community posts, comments and likes   api/posts.php, api/like.php,
+                                           api/comment.php, api/submit_recipe.php
+     upcoming events and seat bookings     api/events.php, api/event_booking.php
 
-     async function getRecipes() {
-       const response = await fetch('api/recipes.php');
-       return response.json();
-     }
+   Still written here in JavaScript (stage 9 moves them to MySQL):
+     recipes, regions, news, team and resources. Their field names are
+   snake_case already, to match the MySQL columns.
    ===================================================================== */
 
 /* ---------- Two small helpers to keep the recipe list readable ------
@@ -495,80 +494,6 @@ const regions = [
   { slug: 'islands', name: 'The Islands', name_it: 'Le Isole',  description: 'Sicily and Sardinia mix sweet and sour, saffron, almonds and ricotta, with Arab and Spanish echoes.', featured_recipe_ids: [3, 16, 19] }
 ];
 
-/* ---------- Community posts -------------------------------------------
-   type: recipe | tip | story
-   Recipe posts also have `servings`, `time_minutes` (optional) and
-   `ingredients` and `steps` as lists (tables community_recipes,
-   community_recipe_ingredients, community_recipe_steps).
-   Tip posts have a `topic`: technique | ingredients | storage | zero_waste
-   | equipment (table cooking_tips).
-   Story posts have `place`, the town in the "Saluti da ..." postcard
-   (table culinary_stories).
----------------------------------------------------------------------- */
-const posts = [
-  { id: 1, user_name: 'Giulia', user_location: 'Bari', type: 'story', region: 'south', place: 'Bari',
-    title: 'Orecchiette con cime di rapa', created_at: '2026-10-28', likes: 18, featured: true,
-    body: 'My grandmother shaped orecchiette every Sunday. She pressed each one with her thumb and never measured the flour.',
-    image: 'assets/img/postcard-orecchiette.jpg', image_alt: 'Orecchiette drying on a wooden board' },
-  { id: 2, user_name: 'Paolo', user_location: 'Bologna', type: 'story', region: 'north', place: 'Bologna',
-    title: 'Tagliatelle al ragù', created_at: '2026-10-24', likes: 24, featured: true,
-    body: 'My nonno rolled the sfoglia so thin you could see the tablecloth pattern through it.',
-    image: 'assets/img/postcard-tagliatelle.webp', image_alt: 'Nests of fresh egg tagliatelle on a floured table' },
-  { id: 3, user_name: 'Francesca', user_location: 'Palermo', type: 'story', region: 'islands', place: 'Palermo',
-    title: 'Cannoli siciliani', created_at: '2026-10-19', likes: 15, featured: true,
-    body: 'Every Easter my aunt wrapped the dough around short lengths of cane to fry the cannoli shells.',
-    image: 'assets/img/postcard-cannoli.webp', image_alt: 'Cannoli shells cooling on a tray' },
-  { id: 4, user_name: 'Marco', user_location: 'Naples', type: 'recipe', region: 'south', servings: 4, time_minutes: 40,
-    title: 'Pasta e patate with provola', created_at: '2026-10-30', likes: 31, featured: true,
-    body: 'The dish my mother made when the fridge was nearly empty. The potatoes melt into the pasta and the smoked provola makes it stringy.',
-    ingredients: ['300 g mixed short pasta', '2 medium potatoes, diced', '1 onion, chopped', '1 litre hot vegetable stock', '100 g smoked provola, cubed', 'Olive oil, salt, pepper'],
-    steps: ['Soften the onion in olive oil, add the potatoes and cook for 5 minutes.', 'Add the stock and simmer until the potatoes start to break up.', 'Add the pasta straight into the pot and cook, stirring, adding stock as needed.', 'Off the heat, stir in the provola, cover for 2 minutes and serve.'],
-    image: null, image_alt: 'A creamy bowl of pasta and potatoes with melted cheese' },
-  { id: 5, user_name: 'Elena', user_location: 'Trento', type: 'recipe', region: 'north', servings: 8, time_minutes: 60,
-    title: 'Zia Rosa’s apple cake', created_at: '2026-10-22', likes: 22, featured: false,
-    body: 'More apple than cake, from the orchards of Trentino. It is even better the day after.',
-    ingredients: ['4 apples, thinly sliced', '2 eggs', '120 g sugar', '150 g plain flour', '100 ml milk', '80 g melted butter', '1 tsp baking powder', 'Zest of 1 lemon'],
-    steps: ['Whisk the eggs and sugar until pale, then add the milk, butter and zest.', 'Fold in the flour and baking powder.', 'Stir in three quarters of the apples and pour into a lined 22 cm tin.', 'Arrange the rest of the apples on top and bake at 180°C for 45 minutes.'],
-    image: null, image_alt: 'A golden apple cake with sliced apples on top' },
-  { id: 6, user_name: 'Aisha', user_location: 'Leeds', type: 'recipe', region: 'centre', servings: 4, time_minutes: 30,
-    title: 'Panzanella for a hot day', created_at: '2026-10-15', likes: 12, featured: false,
-    body: 'I learned this bread salad on a summer job in Florence. Now it is how I use up every stale loaf.',
-    ingredients: ['200 g stale bread, torn', '4 ripe tomatoes, chopped', '1 cucumber, sliced', '1 red onion, thinly sliced', 'Basil leaves', '4 tbsp olive oil', '1 tbsp red wine vinegar', 'Salt'],
-    steps: ['Soak the onion in cold water for 10 minutes to soften its bite.', 'Sprinkle the bread with water until damp but not soggy, then squeeze it.', 'Mix everything with the oil, vinegar and salt.', 'Leave for 20 minutes so the bread soaks up the juices.'],
-    image: null, image_alt: 'A bowl of bread salad with tomato, cucumber and basil' },
-  { id: 7, user_name: 'Paolo', user_location: 'Bologna', type: 'tip', region: 'north', topic: 'technique',
-    title: 'Never pour away your pasta water', created_at: '2026-10-29', likes: 40, featured: false,
-    body: 'The starch in the cooking water is what turns oil and cheese into a smooth sauce. Scoop out a mugful before you drain the pasta, every time.',
-    image: null, image_alt: 'A ladle of cloudy pasta water over a pan' },
-  { id: 8, user_name: 'Giulia', user_location: 'Bari', type: 'tip', region: 'south', topic: 'zero_waste',
-    title: 'Save Parmigiano rinds for soup', created_at: '2026-10-20', likes: 27, featured: false,
-    body: 'Keep the hard rinds in a bag in the freezer. Drop one into minestrone or bean soup and it adds a deep, savoury flavour. Fish it out before serving.',
-    image: null, image_alt: 'Parmigiano rinds next to a pot of soup' },
-  { id: 9, user_name: 'Francesca', user_location: 'Palermo', type: 'tip', region: 'islands', topic: 'ingredients',
-    title: 'Only salt old aubergines', created_at: '2026-10-11', likes: 9, featured: false,
-    body: 'Young, firm aubergines are not bitter, so you can skip the salting. Salt the big, seedy ones to draw out water before frying.',
-    image: null, image_alt: 'Sliced aubergine sprinkled with salt in a colander' }
-];
-
-/* ---------- Comments on community posts ----------------------------- */
-const comments = [
-  { id: 1, post_id: 4, user_name: 'Luca',  body: 'This is exactly how my nonna made it. The provola is the secret.', created_at: '2026-10-30' },
-  { id: 2, post_id: 4, user_name: 'Tom',   body: 'Made it tonight with smoked cheddar because I could not find provola. Still great.', created_at: '2026-10-31' },
-  { id: 3, post_id: 7, user_name: 'Aisha', body: 'Game changer for my cacio e pepe. No more lumps!', created_at: '2026-10-29' },
-  { id: 4, post_id: 2, user_name: 'Elena', body: 'Beautiful memory. My nonno did the same with a broom handle as a rolling pin.', created_at: '2026-10-25' },
-  { id: 5, post_id: 5, user_name: 'Marco', body: 'How many apples if they are small ones?', created_at: '2026-10-23' }
-];
-
-/* ---------- Upcoming events ------------------------------------------ */
-const events = [
-  { id: 1, title: 'Fresh pasta by hand',           title_it: 'La pasta fresca',   event_date: '2026-11-14', start_time: '10:00', location: 'Online live class', image: 'assets/img/event-fresh-pasta.jpg' },
-  { id: 2, title: 'Risotto for autumn',            title_it: "Risotto d'autunno", event_date: '2026-11-21', start_time: '18:00', location: 'Online cook-along', image: 'assets/img/event-risotto.jpg' },
-  { id: 3, title: 'Pizza night, Neapolitan style', title_it: 'Pizza napoletana',  event_date: '2026-11-28', start_time: '18:30', location: 'Community kitchen', image: 'assets/img/event-pizza.webp' },
-  { id: 4, title: 'Tiramisù masterclass',          title_it: 'Il tiramisù',       event_date: '2026-12-05', start_time: '15:00', location: 'Online live class', image: 'assets/img/event-tiramisu.jpg' },
-  { id: 5, title: 'Sicilian cannoli workshop',     title_it: 'Cannoli siciliani', event_date: '2026-12-12', start_time: '14:00', location: 'Online live class', image: 'assets/img/event-cannoli.webp' },
-  { id: 6, title: 'Christmas biscotti bake',       title_it: 'Biscotti di Natale', event_date: '2026-12-19', start_time: '11:00', location: 'Community kitchen', image: 'assets/img/event-biscotti.webp' }
-];
-
 /* ---------- News feed: culinary trends ------------------------------- */
 /* tag and icon (a Bootstrap Icons class) label the card's photo */
 const news = [
@@ -624,73 +549,130 @@ const resources = [
 
 
 /* =====================================================================
-   Data functions: one per data type. Phase 2 swaps each body for a
-   fetch() call to the matching file in api/.
+   Data that is still in this file (stage 9 moves it to the database)
    ===================================================================== */
-async function getRecipes()   { return recipes; }                                // api/recipes.php
-async function getRecipe(id)  { return recipes.find(r => r.id === id) || null; } // api/recipes.php?id=
-async function getRegions()   { return regions; }                                // api/regions.php
-async function getFeaturedRecipes() {                                           // api/recipes.php?featured=1
+async function getRecipes()   { return recipes; }
+async function getRecipe(id)  { return recipes.find(r => r.id === id) || null; }
+async function getRegions()   { return regions; }
+async function getFeaturedRecipes() {
   return featured_recipe_ids.map(id => recipes.find(r => r.id === id)).filter(Boolean);
 }
-async function getPosts(type) { return type ? posts.filter(p => p.type === type) : posts; } // api/posts.php?type=
-async function getComments(postId) { return comments.filter(c => c.post_id === postId); }  // api/comments.php?post_id=
-async function getEvents()    { return events; }                                 // api/events.php
-async function getNews()      { return news; }                                   // api/news.php
-async function getTeam()      { return team; }                                   // api/team.php
-async function getResources(category) {                                         // api/resources.php?category=
+async function getNews()      { return news; }
+async function getTeam()      { return team; }
+async function getResources(category) {
   return resources.filter(r => r.category === category);
 }
 
 
 /* =====================================================================
-   Write functions: user interactions and recipe submissions.
-   These are the parts the brief's WEB SERVICE will handle. In phase 1
-   they only change the data in memory (it resets when the page reloads).
-   In phase 2 each body becomes a fetch() POST to a PHP file that saves
-   to MySQL and returns JSON, for example:
-
-     async function likePost(postId, liked) {
-       const response = await fetch('api/like.php', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ post_id: postId, liked })
-       });
-       return response.json();   // { post_id: 4, likes: 32 }
-     }
+   The web service (api/): user interactions and recipe submissions.
+   Every answer is JSON: { ok: true, ... } or { ok: false, error: "..." }.
    ===================================================================== */
 
-/* Like or unlike a community post. Returns the new like count. */
-async function likePost(postId, liked) {                                          // api/like.php
-  const post = posts.find(p => p.id === postId);
-  post.likes += liked ? 1 : -1;
-  return { post_id: postId, likes: post.likes };
+/* A failed request. message is ready to show to the visitor;
+   status is the HTTP code (401 = log in first); data is the full answer. */
+class ApiError extends Error {
+  constructor(message, status, data) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
 }
 
-/* Add a comment. Returns the saved comment (with its new id). */
-async function addComment(postId, userName, body) {                               // api/comment.php
-  const comment = {
-    id: comments.length + 1,
-    post_id: postId,
-    user_name: userName,
-    body,
-    created_at: new Date().toISOString().slice(0, 10)
-  };
-  comments.push(comment);
-  return comment;
+/* The CSRF token PHP prints in <meta name="csrf-token"> (includes/header.php) */
+function csrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.content : '';
 }
 
-/* Submit a new recipe, tip or story. Returns the saved post. */
-async function submitPost(newPost) {                                              // api/submit_recipe.php
-  const post = {
-    id: posts.length + 1,
-    likes: 0,
-    featured: false,
-    created_at: new Date().toISOString().slice(0, 10),
-    image: null,
-    image_alt: newPost.title,
-    ...newPost
-  };
-  posts.unshift(post);
-  return post;
+async function readJson(response) {
+  let data = null;
+  try { data = await response.json(); } catch (error) { /* not JSON: handled below */ }
+  if (!response.ok || !data || !data.ok) {
+    throw new ApiError((data && data.error) || 'We could not reach the kitchen. Please try again.', response.status, data || {});
+  }
+  return data;
+}
+
+async function apiGet(path) {
+  const response = await fetch(path, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+  return readJson(response);
+}
+
+/* fields: a plain object, or a FormData (needed to upload a photo).
+   Sent as a normal form, so PHP reads it from $_POST and $_FILES. */
+async function apiPost(path, fields) {
+  const body = fields instanceof FormData ? fields : new FormData();
+  if (!(fields instanceof FormData)) {
+    Object.entries(fields).forEach(([name, value]) => body.append(name, value));
+  }
+  body.set('csrf_token', csrfToken());
+  const response = await fetch(path, {
+    method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' }
+  });
+  return readJson(response);
+}
+
+
+/* ---------- Community Cookbook ---------------------------------------
+   api/posts.php returns every post with its comments, likes and the
+   extra fields of its type (recipe: servings, time_minutes, ingredients,
+   steps; tip: topic; story: place). It is fetched once per page and kept,
+   and the write functions below keep that copy up to date.
+---------------------------------------------------------------------- */
+let postsRequest = null;
+
+async function getPosts(type) {
+  if (!postsRequest) {
+    postsRequest = apiGet('api/posts.php').then(data => data.posts);
+    postsRequest.catch(() => { postsRequest = null; });   // try again next time
+  }
+  const posts = await postsRequest;
+  return type ? posts.filter(post => post.type === type) : posts;
+}
+
+async function getComments(postId) {
+  const post = (await getPosts()).find(p => p.id === postId);
+  return post ? post.comments : [];
+}
+
+/* Forget the saved copy, so the next getPosts() asks the server again */
+function refreshPosts() { postsRequest = null; }
+
+/* Like (liked = true) or unlike a post. Returns { post_id, liked, likes }. */
+async function likePost(postId, liked) {
+  const data = await apiPost('api/like.php', { post_id: postId, liked: liked ? 1 : 0 });
+  const post = (await getPosts()).find(p => p.id === postId);
+  if (post) { post.likes = data.likes; post.liked_by_me = data.liked; }
+  return data;
+}
+
+/* Add a comment as the logged-in member. Returns the saved comment. */
+async function addComment(postId, body) {
+  const data = await apiPost('api/comment.php', { post_id: postId, body });
+  const post = (await getPosts()).find(p => p.id === postId);
+  if (post) post.comments.push(data.comment);
+  return data.comment;
+}
+
+/* Share a recipe, tip or story. formData comes straight from the form
+   (with the photo, if one was chosen). Returns { post_id, message }. */
+async function submitPost(formData) {
+  const data = await apiPost('api/submit_recipe.php', formData);
+  refreshPosts();
+  return data;
+}
+
+
+/* ---------- Events ----------------------------------------------------
+   api/events.php returns only events that have not started yet, each
+   with seats_left (null = no limit) and booked_by_me.
+---------------------------------------------------------------------- */
+async function getEvents() {
+  return (await apiGet('api/events.php')).events;
+}
+
+/* action: 'book' or 'cancel'. Returns { booked, seats_left, message }. */
+async function bookEvent(eventId, action) {
+  return apiPost('api/event_booking.php', { event_id: eventId, action });
 }

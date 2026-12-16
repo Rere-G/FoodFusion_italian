@@ -35,6 +35,7 @@ $navLinks = [
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= htmlspecialchars($pageTitle) ?> | FoodFusion</title>
   <meta name="description" content="FoodFusion: Italian home cooking, region by region. Recipes, step-by-step cooking help and a community cookbook.">
+  <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token()) ?>"><!-- sent with every web service POST (assets/js/data.js) -->
 
   <!-- Fonts: Abril Fatface (display), Instrument Serif (Italian lines), Figtree (body) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">

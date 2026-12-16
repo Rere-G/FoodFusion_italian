@@ -2614,3 +2614,52 @@ img { max-width: 100%; height: auto; }
 .flash-bar { background: var(--ff-sable); border-bottom: 3px solid var(--ff-navy); }
 .flash-bar__inner { display: flex; gap: 12px; align-items: center; padding-block: 14px; font-weight: 600; }
 .flash-bar__inner i { font-size: 1.3rem; color: var(--ff-leaf); }
+
+
+/* 32. WEB SERVICE STATES: event booking and members-only community ----
+   Stage 6: what changes once the data comes from the database. */
+
+/* Event booking, on the dark poster (home.js eventBookingHtml) */
+.event-booking { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.event-booked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: var(--ff-radius-pill);
+  background: var(--ff-leaf);
+  color: var(--ff-white);
+  font-weight: 700;
+}
+.event-cancel { color: var(--ff-cream); }
+.event-cancel:hover { color: var(--ff-sable); }
+.event-seats { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.event-seats--low { color: var(--ff-sable); }
+.event-booking__status:empty { display: none; }
+.event-booking__status { margin-top: 4px !important; font-weight: 600; color: var(--ff-sable); }
+.event-booking__status a { color: var(--ff-cream); }
+.event-booking__status:focus { outline: none; }
+
+/* No upcoming events: a short note instead of the empty stage */
+.event-stage--empty { height: auto; }
+.event-stage--empty .event-stage__controls { display: none; }
+.event-empty {
+  margin: 0;
+  padding: 40px 28px;
+  border: 3px dashed var(--ff-navy);
+  border-radius: var(--ff-radius-card);
+  background: var(--ff-cream);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Guests: the like button is a link to the login page */
+a.like-btn { text-decoration: none; }
+a.like-btn:hover { background: var(--ff-navy); color: var(--ff-cream); }
+.comments__login { padding: 12px 14px; border-radius: 12px; background: var(--ff-white); }
+#feedMessage { margin: 0 0 18px; }
+
+/* Share section: "log in first" card for guests, "Posting as" line for members */
+.share-login__it { margin: 0 0 4px; font-family: var(--ff-italian); font-style: italic; font-size: 1.5rem; color: var(--ff-red); }
+.share-as { font-size: 1.0625rem; }
