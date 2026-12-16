@@ -348,35 +348,12 @@ function setupPostForm() {
   // One item per line -> an array, ignoring empty lines
   const lines = text => text.split('\n').map(line => line.trim()).filter(Boolean);
 
-  /* Photo preview. The chosen photo is shown under the field before it is
-     sent. URL.createObjectURL() lets the page show a file from the
-     visitor's computer without uploading it first. */
-  const photoInput = document.getElementById('postPhoto');
-  const preview = document.getElementById('postPhotoPreview');
-  const previewImg = document.getElementById('postPhotoPreviewImg');
-  let photoUrl = null;
-
-  function clearPhoto() {
-    if (photoUrl) URL.revokeObjectURL(photoUrl);   // free the memory
-    photoUrl = null;
-    previewImg.removeAttribute('src');
-    preview.hidden = true;
-  }
-
-  photoInput.addEventListener('change', () => {
-    clearPhoto();
-    const file = photoInput.files[0];
-    if (!file || getFieldError(photoInput)) return;   // forms.js shows the error (wrong type, too big)
-    photoUrl = URL.createObjectURL(file);
-    previewImg.src = photoUrl;
-    preview.hidden = false;
-  });
-
-  document.getElementById('postPhotoRemove').addEventListener('click', () => {
-    photoInput.value = '';
-    showFieldError(photoInput, '');
-    clearPhoto();
-    photoInput.focus();
+  /* Photo preview under the field before it is sent (forms.js) */
+  const photo = setupPhotoPreview({
+    input: document.getElementById('postPhoto'),
+    preview: document.getElementById('postPhotoPreview'),
+    image: document.getElementById('postPhotoPreviewImg'),
+    removeButton: document.getElementById('postPhotoRemove')
   });
 
   setupValidatedForm(form, async (validForm, event) => {
@@ -410,7 +387,7 @@ function setupPostForm() {
     const location = validForm.elements.user_location.value;   // saved to the profile, so keep it
     validForm.reset();
     validForm.elements.user_location.value = location;
-    clearPhoto();
+    photo.clear();
     clearFormErrors(validForm);
     showFieldsForType();
     status.innerHTML = `${escapeHtml(result.message)} <a href="#post-${result.post_id}">See your ${POST_TYPE_LABELS[type].toLowerCase()}</a>.`;

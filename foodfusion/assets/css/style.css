@@ -2697,29 +2697,168 @@ a.like-btn:hover { background: var(--ff-navy); color: var(--ff-cream); }
 
 .event-poster__by { font-weight: 400; opacity: 0.9; }
 
-/* The pop-up: same frame as the Join us pop-up, one column */
-/* No overflow rule here: modal-dialog-scrollable makes .modal-body the part that scrolls */
+/* The add-event pop-up (stage 6d). The form is the modal content: the heading
+   and the buttons stay put while .modal-body scrolls (modal-dialog-scrollable).
+   Wide screens: marine live-preview panel on the left, the form on the right.
+   Phones: one column, the preview shrinks to a strip above the buttons. */
 .event-modal .modal-content {
   border: 3px solid var(--ff-navy);
   border-radius: var(--ff-radius-card);
   background: var(--ff-cream);
   box-shadow: 10px 10px 0 var(--ff-navy);
 }
+@media (min-width: 576px) { .event-modal .modal-dialog { max-width: 640px; } }
+@media (min-width: 992px) { .event-modal .modal-dialog { max-width: 980px; } }
+
+/* Small heading: title and the Italian line on one row, round sable close button */
 .event-modal__head {
   position: relative;
-  padding: 28px 80px 22px 32px;     /* clear of the close button */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 16px 76px 14px 28px;     /* clear of the close button */
+  border-bottom: 3px solid var(--ff-navy);
   background: var(--ff-marine);
   color: var(--ff-cream);
 }
-.event-modal__title { font-family: var(--ff-display); font-weight: 400; font-size: 2.1rem; line-height: 1.05; margin: 0 0 4px; }
-.event-modal__body { padding: 24px 32px 28px; }
-.event-modal__lead { margin: 0 0 16px; }
-.event-modal__actions { flex-wrap: wrap; gap: 12px; padding: 14px 32px; border-top: 3px solid var(--ff-navy); background: var(--ff-cream); }
+.event-modal__title { font-family: var(--ff-display); font-weight: 400; font-size: 1.75rem; line-height: 1.1; margin: 0; }
+.event-modal__it { margin: 0; font-family: var(--ff-italian); font-style: italic; font-size: 1.35rem; color: var(--ff-sable); }
+.event-modal__head .join-modal__close { top: 50%; transform: translateY(-50%); }
+
+/* Body: the preview and the fields side by side; only the fields scroll */
+.event-modal .event-modal__body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.event-modal__fields { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 28px 26px; }
+.event-modal__lead { margin: 0 0 6px; }
+
+/* Live preview panel. The poster uses the carousel's own classes (.event-slide),
+   with smaller type so it fits the panel. */
+.event-modal__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px 24px;
+  background: var(--ff-marine);
+  color: var(--ff-cream);
+}
+.event-modal__preview-label { margin: 0; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.event-preview { flex: 1 1 auto; min-height: 330px; }
+.event-preview .event-slide__content { gap: 2px; padding: 0 26px 28px; }
+.event-preview .event-poster__weekday { font-size: 1rem; }
+.event-preview .event-poster__day { font-size: 4.75rem; }
+.event-preview .event-poster__month { font-size: 1.125rem; }
+.event-preview .event-poster__title { margin-top: 10px !important; font-size: 1.15rem; overflow-wrap: anywhere; }
+.event-preview__line { font-size: 0.9375rem; overflow-wrap: anywhere; }
+.event-preview .is-placeholder { opacity: 0.6; }
+
+@media (min-width: 992px) {
+  .event-modal .event-modal__body { flex-direction: row; }
+  .event-modal__preview { flex: 0 0 37%; }
+}
+
+/* Form groups with icon labels */
+.event-group { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 18px 0 0; padding: 18px 0 0; border: 0; border-top: 2px solid rgba(31, 53, 70, 0.18); }
+.event-group__legend { float: left; width: 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; font-family: var(--ff-display); font-weight: 400; font-size: 1.3rem; line-height: 1.2; }
+.event-group__legend + * { clear: both; }
+.event-group__legend .bi { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--ff-radius-pill); background: var(--ff-sable); color: var(--ff-navy); font-size: 1rem; }
+.event-field-label { margin: 0; padding: 0; font-size: 0.9375rem; font-weight: 600; }
+.event-group__hints { display: flex; justify-content: space-between; gap: 12px; }
+.event-count { flex: none; font-variant-numeric: tabular-nums; }
+.event-modal .ff-field textarea { min-height: 96px; padding: 10px 14px; }
+.event-modal .ff-field input[aria-invalid="true"],
+.event-modal .ff-field textarea[aria-invalid="true"] { border-color: var(--ff-red); }
+
+/* Location chips: real radio buttons (keyboard and screen readers work as usual) */
+.event-locations { min-width: 0; margin: 0; padding: 0; border: 0; }
+.event-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-chip { position: relative; }
+.event-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.event-chip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--ff-navy);
+  border-radius: var(--ff-radius-pill);
+  background: var(--ff-white);
+  color: var(--ff-navy);
+  font-weight: 700;
+}
+.event-chip input:hover + span { background: var(--ff-sable); }
+.event-chip input:checked + span { background: var(--ff-navy); color: var(--ff-cream); }
+.event-chip input:focus-visible + span { outline: 3px solid var(--ff-navy); outline-offset: 3px; }
+/* A radio's error sits on the first radio of the group: mark every chip */
+.event-chips:has(input[aria-invalid="true"]) .event-chip span { border-color: var(--ff-red); }
+.event-other { margin-top: 4px; }
+
+/* Seats stepper: the servings stepper with a number field in the middle */
+.event-stepper input {
+  width: 84px;
+  min-height: 44px;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+  -moz-appearance: textfield;
+}
+.event-stepper input::-webkit-inner-spin-button,
+.event-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.event-stepper .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.event-stepper .icon-btn:disabled:hover { background: var(--ff-white); color: var(--ff-navy); }
+
+/* Photo drop zone. The real file input sits inside (visually hidden but focusable). */
+.event-photo { margin-top: 18px; padding-top: 18px; border-top: 2px solid rgba(31, 53, 70, 0.18); }
+.event-optional { font-family: var(--ff-body); font-size: 0.9375rem; font-weight: 600; }
+.event-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 22px 16px;
+  border: 3px dashed var(--ff-marine);
+  border-radius: 16px;
+  background: var(--ff-white);
+  text-align: center;
+  cursor: pointer;
+}
+.event-dropzone:hover, .event-dropzone.is-dragging { border-color: var(--ff-navy); background: rgba(240, 208, 140, 0.35); }
+.event-dropzone:focus-within { outline: 3px solid var(--ff-navy); outline-offset: 3px; }
+.event-dropzone:has(input[aria-invalid="true"]) { border-color: var(--ff-red); }
+.event-dropzone__icon { font-size: 2rem; line-height: 1; color: var(--ff-marine); }
+.event-dropzone__main { font-weight: 700; }
+.event-dropzone__browse { color: var(--ff-red); text-decoration: underline; }
+.event-dropzone__hint { font-size: 0.9375rem; }
+.event-dropzone__input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.event-photo__name { font-weight: 700; overflow-wrap: anywhere; }
+
+/* Action bar: always visible under the scrolling fields */
+.event-modal__actions { flex-wrap: wrap; gap: 10px 12px; padding: 12px 28px; border-top: 3px solid var(--ff-navy); background: var(--ff-cream); }
 .event-modal__actions > * { margin: 0; }
 .event-modal__actions .form-status { flex: 1 1 100%; margin: 0; text-align: left; }
-@media (max-width: 575.98px) {
-  .event-modal__head { padding: 22px 70px 18px 20px; }
-  .event-modal__title { font-size: 1.7rem; }
-  .event-modal__body { padding: 20px; }
-  .event-modal__actions { padding: 12px 20px; }
+
+/* Phones and tablets: one column; the preview becomes a strip above the buttons */
+@media (max-width: 991.98px) {
+  .event-modal__preview { order: 2; flex: none; flex-direction: row; align-items: center; gap: 12px; padding: 8px 16px; border-top: 3px solid var(--ff-navy); }
+  .event-modal__preview-label { display: none; }
+  .event-preview { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: visible; border: 0; border-radius: 0; background: none; }
+  .event-preview::before, .event-preview::after { display: none; }
+  .event-preview .event-media { position: static; flex: none; width: 52px; height: 52px; border: 2px solid var(--ff-cream); border-radius: 10px; }
+  .event-preview .event-slide__content { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; flex: 1 1 auto; min-width: 0; padding: 0; }
+  .event-preview .event-poster__weekday, .event-preview__line { display: none; }
+  .event-preview .event-poster__day { grid-row: 1 / span 2; font-size: 2.2rem; margin: 0 !important; }
+  .event-preview .event-poster__month { font-size: 0.875rem; }
+  .event-preview .event-poster__title { margin: 0 !important; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+@media (max-width: 575.98px) {
+  .event-modal .modal-content { border: 0; border-radius: 0; box-shadow: none; }
+  .event-modal__head { padding: 12px 66px 10px 18px; }
+  .event-modal__title { font-size: 1.45rem; }
+  .event-modal__it { font-size: 1.15rem; }
+  .event-modal__head .join-modal__close { right: 12px; }
+  .event-modal__fields { padding: 16px 18px 22px; }
+  .event-modal__actions { padding: 10px 18px; }
+  .event-modal__actions .ff-btn { flex: 1 1 auto; justify-content: center; }
+}
+/* Short screens (a phone turned sideways): no room for the strip */
+@media (max-height: 480px) and (max-width: 991.98px) { .event-modal__preview { display: none; } }

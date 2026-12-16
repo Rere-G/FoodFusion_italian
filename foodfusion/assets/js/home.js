@@ -337,17 +337,108 @@ function setupEventForm() {
   if (!form) return;
   const modalElement = document.getElementById('eventModal');
   const status = document.getElementById('eventFormStatus');
+  const el = form.elements;
+
+  /* Live preview: the poster as the carousel will show it. Placeholders
+     (in a lighter style) stand in until a field is filled. */
+  const preview = name => form.querySelector(`[data-preview="${name}"]`);
+  let photoUrl = null;
+  function setPreview(name, text, placeholder) {
+    preview(name).textContent = text || placeholder;
+    preview(name).classList.toggle('is-placeholder', !text);
+  }
+  function updatePreview() {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(el.event_date.value) ? parseDate(el.event_date.value) : null;
+    setPreview('title', el.title.value.trim(), 'Your event title');
+    setPreview('weekday', date && date.toLocaleDateString('en-GB', { weekday: 'long' }), 'Weekday');
+    setPreview('day', date && String(date.getDate()).padStart(2, '0'), '--');
+    setPreview('month', date && date.toLocaleDateString('en-GB', { month: 'long' }), 'Month');
+    const seats = parseInt(el.capacity.value, 10);
+    const seatsText = Number.isNaN(seats) ? '' : ` · ${seats} ${seats === 1 ? 'seat' : 'seats'}`;
+    preview('line').textContent = `${el.location.value.trim() || 'Location'}, ${el.start_time.value || 'time'}${seatsText}`;
+    preview('photo').src = photoUrl || 'assets/img/event-default.svg';
+  }
+  form.addEventListener('input', updatePreview);
+  form.addEventListener('change', updatePreview);
+
+  /* Description: a live "0 / 2000" counter */
+  const count = form.querySelector('[data-char-count]');
+  const updateCount = () => { count.textContent = el.description.value.length; };
+  el.description.addEventListener('input', updateCount);
+
+  /* Location chips. The chosen place is copied into the "location" field that
+     is sent; "Other…" shows that field so the member can type the place. */
+  const otherBox = document.getElementById('eventOtherBox');
+  const chosenPlace = () => form.querySelector('input[name="location_choice"]:checked');
+  function syncLocation() {
+    const isOther = chosenPlace()?.value === 'other';
+    otherBox.hidden = !isOther;
+    if (!isOther && el.location.getAttribute('aria-invalid') === 'true') showFieldError(el.location, '');
+  }
+  form.querySelectorAll('input[name="location_choice"]').forEach(radio => radio.addEventListener('change', () => {
+    el.location.value = radio.value === 'other' ? '' : radio.value;
+    syncLocation();
+    updatePreview();
+  }));
+
+  /* Seats: − / + stepper, 1 to 100 (same pattern as the cook-along servings) */
+  const fewer = form.querySelector('[data-seats="fewer"]');
+  const more = form.querySelector('[data-seats="more"]');
+  const MIN_SEATS = 1, MAX_SEATS = 100;
+  function syncSeats() {
+    const seats = parseInt(el.capacity.value, 10);
+    fewer.disabled = seats <= MIN_SEATS;
+    more.disabled = seats >= MAX_SEATS;
+  }
+  function stepSeats(button, change) {
+    const seats = parseInt(el.capacity.value, 10);
+    const start = Number.isNaN(seats) ? 12 : seats;
+    el.capacity.value = Math.min(MAX_SEATS, Math.max(MIN_SEATS, start + change));
+    el.capacity.dispatchEvent(new Event('input', { bubbles: true }));   // re-check and update the preview
+    syncSeats();
+    if (button.disabled) el.capacity.focus();   // a disabled button would drop the focus
+  }
+  fewer.addEventListener('click', () => stepSeats(fewer, -1));
+  more.addEventListener('click', () => stepSeats(more, 1));
+  el.capacity.addEventListener('input', syncSeats);
+
+  /* Photo: drop zone and preview (forms.js); the poster shows it too */
+  setupDropZone(form.querySelector('.event-dropzone'), el.photo);
+  setupPhotoPreview({
+    input: el.photo,
+    preview: document.getElementById('eventPhotoPreview'),
+    image: document.getElementById('eventPhotoPreviewImg'),
+    removeButton: document.getElementById('eventPhotoRemove'),
+    nameElement: document.getElementById('eventPhotoName'),
+    onChange: url => { photoUrl = url; updatePreview(); }
+  });
+
+  // After a reset everything shown is worked out again from the fields
+  function syncAll() { syncLocation(); syncSeats(); updateCount(); updatePreview(); }
+  form.addEventListener('reset', () => setTimeout(syncAll));
+  syncAll();
 
   // Re-check the start time when the date changes ("later today" depends on both)
-  form.elements.event_date.addEventListener('change', () => {
-    const time = form.elements.start_time;
+  el.event_date.addEventListener('change', () => {
+    const time = el.start_time;
     if (time.getAttribute('aria-invalid') === 'true') showFieldError(time, getFieldError(time));
   });
+
+  // Focus the title when the pop-up opens (Bootstrap returns focus to the
+  // "Add a cooking event" button when it closes)
+  modalElement.addEventListener('shown.bs.modal', () => el.title.focus());
 
   // Start each visit with a clean form
   modalElement.addEventListener('hidden.bs.modal', () => {
     if (!form.dataset.sending) { form.reset(); clearFormErrors(form); status.textContent = ''; }
   });
+
+  // The server names the field "location"; while a chip is chosen that field
+  // is hidden, so its message goes on the chips instead
+  const fieldFor = name => {
+    if (name === 'location' && otherBox.hidden) return form.querySelector('input[name="location_choice"]');
+    return el[name] instanceof RadioNodeList ? el[name][0] : el[name];
+  };
 
   setupValidatedForm(form, async (validForm, event) => {
     event.preventDefault();
@@ -363,12 +454,12 @@ function setupEventForm() {
       button.disabled = false;
       delete validForm.dataset.sending;
       const errors = (error.data && error.data.errors) || {};
-      const fields = Object.keys(errors).map(name => validForm.elements[name]).filter(Boolean);
-      if (fields.length) {
+      const wrong = Object.keys(errors).map(name => [fieldFor(name), errors[name]]).filter(([field]) => field);
+      if (wrong.length) {
         status.textContent = '';
-        fields.forEach(field => showFieldError(field, errors[field.name]));
+        wrong.forEach(([field, message]) => showFieldError(field, message));
         // Focus the first wrong field in the order they appear on screen
-        fields.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)[0].focus();
+        wrong.map(([field]) => field).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)[0].focus();
       } else {
         status.innerHTML = error.status === 401
           ? 'Your session has ended. <a href="login.php">Log in again</a> to add an event.'

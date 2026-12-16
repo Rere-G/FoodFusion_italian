@@ -37,7 +37,7 @@ function getFieldError(input) {
 
   if (input.type === 'radio') {
     const checked = input.form.querySelector(`input[name="${input.name}"]:checked`);
-    return input.required && !checked ? `Choose one option for "${label}".` : '';
+    return input.required && !checked ? (input.dataset.errorMessage || `Choose one option for "${label}".`) : '';
   }
 
   if (input.type === 'file') {
@@ -190,6 +190,82 @@ function setupValidatedForm(form, onValid) {
 /* Clear every error message in a form (e.g. after a successful send) */
 function clearFormErrors(form) {
   fieldsToCheck(form).forEach(input => showFieldError(input, ''));
+}
+
+
+/* ---------- Photo preview (community post form, add-event pop-up) --- */
+/*
+ * The chosen photo is shown before it is sent. URL.createObjectURL() lets
+ * the page show a file from the visitor's computer without uploading it.
+ * A wrong type or a photo over 2 MB shows its message under the field at
+ * once. onChange(url) gets the preview address, or null when cleared.
+ * Returns { clear } for use after the form is sent.
+ */
+function setupPhotoPreview({ input, preview, image, removeButton, nameElement = null, onChange = () => {} }) {
+  let photoUrl = null;
+
+  function clear() {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);   // free the memory
+    photoUrl = null;
+    image.removeAttribute('src');
+    preview.hidden = true;
+    if (nameElement) nameElement.textContent = '';
+    onChange(null);
+  }
+
+  input.addEventListener('change', () => {
+    clear();
+    const file = input.files[0];
+    if (!file) return;
+    const message = getFieldError(input);
+    showFieldError(input, message);
+    if (message) return;
+    photoUrl = URL.createObjectURL(file);
+    image.src = photoUrl;
+    if (nameElement) nameElement.textContent = file.name;
+    preview.hidden = false;
+    onChange(photoUrl);
+  });
+
+  removeButton.addEventListener('click', () => {
+    input.value = '';
+    showFieldError(input, '');
+    clear();
+    input.focus();
+  });
+
+  // After form.reset() the file is gone; the timeout lets the reset finish first
+  input.form.addEventListener('reset', () => setTimeout(() => { if (!input.files.length) clear(); }));
+  return { clear };
+}
+
+/* ---------- Drop zone for a file field -------------------------------- */
+/*
+ * <label class="..." for="fileInput"> wraps the real file input, so a click,
+ * or Enter / Space on the focused input, opens the file picker as usual.
+ * This adds drag and drop: the first dropped file goes into the input and
+ * a "change" event runs the same checks and preview as choosing it.
+ */
+function setupDropZone(zone, input) {
+  const stop = event => { event.preventDefault(); event.stopPropagation(); };
+  ['dragenter', 'dragover'].forEach(type => zone.addEventListener(type, event => {
+    stop(event);
+    event.dataTransfer.dropEffect = 'copy';
+    zone.classList.add('is-dragging');
+  }));
+  zone.addEventListener('dragleave', event => {
+    if (!zone.contains(event.relatedTarget)) zone.classList.remove('is-dragging');
+  });
+  zone.addEventListener('drop', event => {
+    stop(event);
+    zone.classList.remove('is-dragging');
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    const files = new DataTransfer();   // keep only the first file
+    files.items.add(file);
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 

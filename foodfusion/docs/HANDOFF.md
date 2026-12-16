@@ -11,7 +11,7 @@ Both Claudes read this file before starting work and write their result here whe
 4. When a job is done, the Claude moves it to *Status* with: files changed, how it was checked, and anything for you to do.
 5. If the database changes (`sql/foodfusion.sql`), Claude Code adds a request for Claude chat to update the ERD (`docs/foodfusion-erd.*`).
 6. Commit to git only when you say so.
-
+7. Testing: during a stage, run only the new tests and the tests for the area you changed. Run the full suite only when the user says "merge" (before merging into main) or asks for it. Write in Status which tests you ran.
 ---
 
 ## Decisions (you)
@@ -24,6 +24,7 @@ Both Claudes read this file before starting work and write their result here whe
 - 2026-12-16 — Stage 6b (event booking, members only): APPROVED
 
 - - 2026-12-16 — Stage 6c (members add events by pop-up + looping carousel, incl. the events table change): APPROVED
+- 2026-12-16 — Stage 6d (fix the cut-off event pop-up + redesign as in Claude chat's mockup): APPROVED
 
 ## Requests for Claude Code
 
@@ -111,6 +112,39 @@ Both Claudes read this file before starting work and write their result here whe
     - the new event appears in the carousel;
     - looping both ways;
     - reduced motion means no autoplay.
+- [x] **Stage 6d — Fix and redesign the "Add a cooking event" pop-up.** Done 2026-12-16 on branch `stage6-web-service`, see *Status*.
+  - **Bug, fix first:** the photo field and the "Add the event" button can't be reached on normal screens (e.g. 1366×768). The modal uses `modal-dialog-scrollable`, but the form isn't a `.modal-body`, and `.event-modal .modal-content` has `overflow: hidden`, so the rest of the form is cut off with no scrollbar. The tests passed only because the test browser window was very tall.
+    - Make the fields area scroll (`.modal-body`).
+    - Keep the header and an action bar (`.modal-footer` with Cancel + "Add the event") always visible.
+    - Re-test at 1366×768, 1280×720 and 375×667.
+  - **Layout (desktop ≥ 992px), two panels like the Join us pop-up:**
+    - **Left (marine):** a "Live preview" of the event poster exactly as the carousel shows it: photo or the default tablecloth picture, weekday, big day number, month, title, "location, time · N seats". It updates as the member types, picks a date or chooses a photo.
+    - **Right (cream):** the form in three small groups with icon labels: **What** (title; description with a live "0 / 2000" counter), **When** (date + start time side by side), **Where and how many** (location chips + seats).
+    - **Smaller header:** "Add a cooking event" + "Cuciniamo insieme" in sable italic, then the round sable close button.
+  - **Location:**
+    - Chips: "Online live class", "Online cook-along", "Community kitchen", "Other…". "Other…" shows a text box.
+    - Use real radio buttons styled as chips, so keyboard and screen readers work.
+    - The server rules stay the same.
+  - **Seats:** − / number / + stepper, 1–100, default 12. Same look and code pattern as the cook-along servings stepper.
+  - **Photo:**
+    - A large dashed drop zone: "Drag a photo here or browse", with "JPG, PNG or WebP, up to 2 MB" under it.
+    - It works with drag-and-drop, click, and keyboard (Enter/Space).
+    - After choosing: a thumbnail, the file name, and "Remove photo". Reuse the community post photo preview code.
+    - Type and size are checked in the browser with a clear error under the zone; the server checks stay as they are.
+  - **Phones (< 992px):** one column. The preview becomes a small strip above the action bar, or is hidden. No sideways scroll at 320px.
+  - **Style:** reuse the site's tokens (navy 3px borders, cream, marine, sable, the red primary button `#B23E10`, display font for the title). No new colours.
+  - **Accessibility:**
+    - Focus moves to the title field on open and back to the "Add a cooking event" button on close.
+    - Errors stay under each field.
+    - The live preview is `aria-hidden` (it repeats the form).
+    - Visible focus rings.
+  - **Tests:** update T105–T117 where needed and add:
+    - the photo field and button are reachable at 1366×768 and 375×667;
+    - drop a photo, and the preview shows;
+    - Remove photo works;
+    - choosing "Other…" asks for a location;
+    - the seats stepper limits are 1 and 100;
+    - the live preview updates.
 - [ ] **Stage 10 — Submission package. The user does this themselves on submission day.** This is their checklist. Claude Code only helps with a step when asked, and does nothing here before that.
   - **Before starting:** every stage is merged into `main`, and the user has checked the site works. Tag the commit `v1.0-submission`.
   - **Never clean the working project.** Build from a fresh copy of `main` into a separate folder `submission/` (add it to `.gitignore`).
@@ -141,7 +175,7 @@ Both Claudes read this file before starting work and write their result here whe
 - [ ] Whenever `sql/foodfusion.sql` changes: update the ERD so it matches.
 - [x] After Stage 6b: review event booking against the brief. Done 2026-12-16 (commit 8a35635), see *Status*. ERD unchanged, because `event_bookings` already exists.
 - [x] Done 2026-12-16, see *Status*. After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
-- [ ] After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
+- [x] Done 2026-12-16, see *Status*. After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
 - [ ] **Stage 10 (submission day):** check the package against the brief:
   - nothing missing and nothing private;
   - the ERD matches the exported SQL;
@@ -224,3 +258,27 @@ Both Claudes read this file before starting work and write their result here whe
   - **For you:**
     - Log in, add an event with and without a photo, then use Next/Previous past the last event and try Pause.
     - Claude chat: please update the `.mdj` ERD and review the pop-up and upload safety (request above), then say when to merge `stage6-web-service` into `main`.
+- 2026-12-16 — Claude chat: **Stage 6c review (commit `f4e82c4`) + ERD update.**
+  - **Server side: PASS.** `api/event_create.php` needs a login and the CSRF token. It checks every field again, including real calendar dates, the time not in the past, and at most 1 year ahead, using MySQL's clock. It only saves the photo after every other field is right, then deletes it again if the insert fails, and uses prepared statements. Member-typed titles are escaped in the carousel.
+  - **Pop-up: FAIL, a bug.** The photo field and the "Add the event" button are cut off and can't be reached on normal screens: `modal-dialog-scrollable` is set, but the form isn't a `.modal-body` and `.modal-content` has `overflow: hidden`. The tests missed it because the test browser window was very tall. The fix and the redesign are Stage 6d.
+  - **ERD (`docs/foodfusion-erd.mdj`) updated** to match the new DBML:
+    - `events.created_by_user_id` added (FK, N); `title_it` is now N.
+    - New relationship users 0..1 → events 0..* (ON DELETE SET NULL), now 42 relationships.
+    - Drawn on page "4 Team, news & events" and on the Overview. On the Overview the users box is 40 px wider so the new line has its own end point, and the title now says 42 relationships.
+    - Checked: 34 tables, 42 relationships, every column and NULL flag matches `foodfusion-erd.dbml`; no duplicate ids or broken references.
+  - **Merge:** wait for Stage 6d, then the user merges `stage6-web-service` into `main`.
+- 2026-12-16 — Claude Code: **Stage 6d done** on branch `stage6-web-service` (not merged into `main`).
+  - **Bug fixed first (separate commit `7508144`):** the form is now the modal content, with the fields in a scrolling `.modal-body` and Cancel + "Add the event" in a `.modal-footer`, so the heading and the buttons always stay on screen. A new test (T118) failed on the old pop-up at 1366×768 and 1280×720 (button off screen, mouse wheel could not reach the photo field) and passes after the fix, also at 375×667.
+  - **Redesign (`includes/event-modal.php`, `assets/js/home.js`, `assets/css/style.css` section 33):**
+    - Smaller marine header: "Add a cooking event" + "Cuciniamo insieme" in sable italic, round sable close button.
+    - Desktop (≥ 992px): marine "Live preview" panel on the left, using the carousel's own poster classes (default tablecloth picture or the chosen photo, weekday, big day, month, title, "location, time · N seats"); it updates as the member types, picks a date or a photo, with lighter placeholders until then. It is `aria-hidden`. Cream form on the right in three groups with icon labels: **What** (title; description with a live "0 / 2000" counter), **When** (date and time side by side), **Where and how many**.
+    - Location: real radio buttons styled as chips ("Online live class", "Online cook-along", "Community kitchen", "Other…"); "Other…" shows a "Where is it?" box. The chosen place is sent as `location`, so the server rules did not change.
+    - Seats: − / number / + stepper, 1–100, default 12, same look as the cook-along servings stepper; the button at the limit is disabled and focus moves to the number.
+    - Photo: dashed drop zone "Drag a photo here or browse" / "JPG, PNG or WebP, up to 2 MB". Works with drag and drop, click, Enter and Space. After choosing: thumbnail, file name and "Remove photo". A wrong type or a photo over 2 MB shows its message under the zone straight away. Server checks unchanged.
+    - Phones (< 992px): one column; the preview becomes a small strip between the fields and the buttons (hidden on very short screens). Below 576px the pop-up fills the screen. No sideways scroll at 320px.
+    - Focus goes to the title on open and back to "Add a cooking event" on close; errors stay under each field; visible focus rings on the chips, stepper, drop zone and buttons. Only existing colours are used.
+  - **Shared code:** the community photo preview moved into `assets/js/forms.js` (`setupPhotoPreview()`, plus `setupDropZone()`), and `community.js` and the pop-up both use it. Radio groups can now have their own empty message (`data-error-message`).
+  - **Bug found on the way:** the description counter used `data-count`, which the homepage's number counters also use, so it was reset to 0. Renamed to `data-char-count`.
+  - **How it was checked:** 8 new tests (T118–T125): reachable at 1366×768, 1280×720 and 375×667; focus and Tab order; drop a photo, plus the file picker opening by click, Enter and Space; Remove photo, wrong type and 3 MB refused at once, community preview still working; "Other…" asks for the place, and the typed place is saved; stepper stops at 1 and 100; live preview matches MySQL's weekday, day and month; layout at 1366, 375 and 320 px. T106/T107 now choose the location with chips. Full run of all 125 tests: 117 pass, 5 failed first and pass after a fix (T118 + the 4 from stage 5), 0 fail, 1 manual (T16). Screenshots at 1366×768 and 375×667 (empty, filled, with errors) looked right. Test accounts, QA events and photos were deleted afterwards.
+  - **Also in this commit:** Claude chat's updated `docs/foodfusion-erd.mdj` (it was saved but not committed yet).
+  - **For you:** open the pop-up on your own laptop and phone, drag a photo in, try "Other…" and the seats buttons, then add an event. If you're happy, merge `stage6-web-service` into `main` (or ask Claude chat for a last look first).
