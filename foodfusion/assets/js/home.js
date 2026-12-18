@@ -598,9 +598,11 @@ async function renderSpotlight() {
 
 
 /* ---------- 7. Latest recipes ---------------------------------------- */
-/* Newest first: the highest ids were added last (phase 2: ORDER BY created_at DESC) */
+/* The four newest recipes, by recipes.created_at (api/recipes.php) */
 async function renderLatestRecipes() {
-  const latest = (await getRecipes()).slice().sort((a, b) => b.id - a.id).slice(0, 4);
+  // Newest first by created_at (the id breaks a tie)
+  const latest = (await getRecipes()).slice()
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 4);
   document.getElementById('latestRecipes').innerHTML = latest.map((recipe, index) => `
     <li class="latest-item" data-reveal style="--delay: ${index * 0.1}s">
       <span class="latest-item__badge"><i class="bi bi-stars" aria-hidden="true"></i> New</span>

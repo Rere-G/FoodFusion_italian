@@ -392,7 +392,7 @@ include 'includes/header.php';
           </figure>
         </div>
 
-        <!-- Filled in by home.js from data.js -->
+        <!-- Filled in by home.js from api/recipes.php (regions and their map dishes) -->
         <div class="col-lg-7" id="regionPanel" aria-live="polite">
           <p class="loading-note">Loading recipes&hellip;</p>
         </div>

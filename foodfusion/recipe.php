@@ -13,7 +13,7 @@ include 'includes/header.php';
 
 <main id="main" data-recipe-id="<?= $recipeId ?>">
 
-  <!-- recipe-page.js fills this header from data.js -->
+  <!-- recipe-page.js fills this header from api/recipes.php?id=N (through data.js) -->
   <section class="recipe-hero" aria-labelledby="recipeTitle">
     <div class="container-xl recipe-hero__grid">
       <div>
