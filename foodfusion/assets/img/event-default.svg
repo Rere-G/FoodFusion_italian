@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="A checked tablecloth with a plate, fork and knife">
+  <!-- Default picture for events added without a photo (api/events.php). Drawn for FoodFusion. -->
+  <defs>
+    <pattern id="check" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="80" fill="#FFF8EE"/>
+      <rect width="40" height="80" fill="#B23E10" opacity="0.55"/>
+      <rect width="80" height="40" fill="#B23E10" opacity="0.55"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="url(#check)"/>
+  <!-- plate -->
+  <circle cx="600" cy="330" r="210" fill="#1F3546" opacity="0.18"/>
+  <circle cx="600" cy="320" r="200" fill="#FFFFFF" stroke="#1F3546" stroke-width="10"/>
+  <circle cx="600" cy="320" r="135" fill="none" stroke="#93B6CE" stroke-width="8"/>
+  <!-- a nest of pasta with basil -->
+  <g fill="none" stroke="#F2C84B" stroke-width="10" stroke-linecap="round">
+    <path d="M530,320 C540,260 640,250 670,300 C700,350 620,390 570,360 C530,335 560,290 610,300"/>
+    <path d="M545,345 C520,300 580,270 630,280 C680,292 680,350 630,365"/>
+  </g>
+  <path d="M640,268 C660,240 700,240 712,258 C695,282 660,288 640,268 Z" fill="#3F7A3A"/>
+  <!-- fork and knife -->
+  <g fill="#1F3546">
+    <rect x="335" y="170" width="14" height="300" rx="7"/>
+    <rect x="315" y="150" width="8" height="90" rx="4"/>
+    <rect x="338" y="150" width="8" height="90" rx="4"/>
+    <rect x="361" y="150" width="8" height="90" rx="4"/>
+    <path d="M855,150 C900,190 900,280 872,320 L872,470 L852,470 L852,150 Z"/>
+  </g>
+</svg>

@@ -37,13 +37,13 @@ function getFieldError(input) {
 
   if (input.type === 'radio') {
     const checked = input.form.querySelector(`input[name="${input.name}"]:checked`);
-    return input.required && !checked ? `Choose one option for "${label}".` : '';
+    return input.required && !checked ? (input.dataset.errorMessage || `Choose one option for "${label}".`) : '';
   }
 
   if (input.type === 'file') {
     const file = input.files[0];
     if (!file) return input.required ? 'Choose a photo to upload.' : '';
-    if (!file.type.startsWith('image/')) return 'The photo must be an image file (JPG, PNG or WebP).';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'The photo must be a JPG, PNG or WebP image.';
     if (file.size > MAX_PHOTO_MB * 1024 * 1024) return `The photo must be smaller than ${MAX_PHOTO_MB} MB.`;
     return '';
   }
@@ -73,6 +73,30 @@ function getFieldError(input) {
   }
   if (input.minLength > 0 && value.length < input.minLength) {
     return `${label} needs at least ${input.minLength} characters (you have ${value.length}).`;
+  }
+  // maxlength stops typing, but pasted or scripted text can still be longer
+  if (input.maxLength > 0 && value.length > input.maxLength) {
+    return `${label} can be at most ${input.maxLength} characters (you have ${value.length}).`;
+  }
+  if (input.type === 'number') {
+    const number = Number(value);
+    const tooLow = input.min !== '' && number < Number(input.min);
+    const tooHigh = input.max !== '' && number > Number(input.max);
+    if (!Number.isInteger(number) || tooLow || tooHigh) {
+      return input.dataset.rangeMessage || `${label} must be a whole number from ${input.min} to ${input.max}.`;
+    }
+  }
+  // Dates as "YYYY-MM-DD" sort like text, so min and max compare directly
+  if (input.type === 'date') {
+    if (input.min && value < input.min) return input.dataset.minMessage || `${label} must be ${input.min} or later.`;
+    if (input.max && value > input.max) return input.dataset.maxMessage || `${label} must be ${input.max} or earlier.`;
+  }
+  // A start time must still be ahead when the date is today
+  if (input.dataset.rule === 'future-time') {
+    const date = document.getElementById(input.dataset.dateField).value;
+    if (date && new Date(`${date}T${value}`) <= new Date()) {
+      return 'That time has already passed today. Choose a later time.';
+    }
   }
   return '';
 }
@@ -166,6 +190,82 @@ function setupValidatedForm(form, onValid) {
 /* Clear every error message in a form (e.g. after a successful send) */
 function clearFormErrors(form) {
   fieldsToCheck(form).forEach(input => showFieldError(input, ''));
+}
+
+
+/* ---------- Photo preview (community post form, add-event pop-up) --- */
+/*
+ * The chosen photo is shown before it is sent. URL.createObjectURL() lets
+ * the page show a file from the visitor's computer without uploading it.
+ * A wrong type or a photo over 2 MB shows its message under the field at
+ * once. onChange(url) gets the preview address, or null when cleared.
+ * Returns { clear } for use after the form is sent.
+ */
+function setupPhotoPreview({ input, preview, image, removeButton, nameElement = null, onChange = () => {} }) {
+  let photoUrl = null;
+
+  function clear() {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);   // free the memory
+    photoUrl = null;
+    image.removeAttribute('src');
+    preview.hidden = true;
+    if (nameElement) nameElement.textContent = '';
+    onChange(null);
+  }
+
+  input.addEventListener('change', () => {
+    clear();
+    const file = input.files[0];
+    if (!file) return;
+    const message = getFieldError(input);
+    showFieldError(input, message);
+    if (message) return;
+    photoUrl = URL.createObjectURL(file);
+    image.src = photoUrl;
+    if (nameElement) nameElement.textContent = file.name;
+    preview.hidden = false;
+    onChange(photoUrl);
+  });
+
+  removeButton.addEventListener('click', () => {
+    input.value = '';
+    showFieldError(input, '');
+    clear();
+    input.focus();
+  });
+
+  // After form.reset() the file is gone; the timeout lets the reset finish first
+  input.form.addEventListener('reset', () => setTimeout(() => { if (!input.files.length) clear(); }));
+  return { clear };
+}
+
+/* ---------- Drop zone for a file field -------------------------------- */
+/*
+ * <label class="..." for="fileInput"> wraps the real file input, so a click,
+ * or Enter / Space on the focused input, opens the file picker as usual.
+ * This adds drag and drop: the first dropped file goes into the input and
+ * a "change" event runs the same checks and preview as choosing it.
+ */
+function setupDropZone(zone, input) {
+  const stop = event => { event.preventDefault(); event.stopPropagation(); };
+  ['dragenter', 'dragover'].forEach(type => zone.addEventListener(type, event => {
+    stop(event);
+    event.dataTransfer.dropEffect = 'copy';
+    zone.classList.add('is-dragging');
+  }));
+  zone.addEventListener('dragleave', event => {
+    if (!zone.contains(event.relatedTarget)) zone.classList.remove('is-dragging');
+  });
+  zone.addEventListener('drop', event => {
+    stop(event);
+    zone.classList.remove('is-dragging');
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    const files = new DataTransfer();   // keep only the first file
+    files.items.add(file);
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 

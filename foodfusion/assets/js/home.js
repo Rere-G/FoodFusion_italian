@@ -71,7 +71,8 @@ async function setupHomeCookAlong() {
 /* ---------- 3. Postcard stories -------------------------------------- */
 
 async function renderStories() {
-  const stories = await getPosts('story');
+  const stories = await getPosts('story').catch(() => []);   // the database is down: leave the section as it is
+  if (!stories.length) return;
   const tilts = ['-2deg', '1.5deg', '-1deg'];
   document.getElementById('storyList').innerHTML = stories
     .slice(0, 3)
@@ -88,6 +89,11 @@ async function renderStories() {
  * so the row slides as one; clicking a peek card jumps to that event.
  * The peek cards repeat events that have their own slide, so they are
  * hidden from screen readers and the Tab key (the arrows and dots do the job).
+ *
+ * Events come from the database (api/events.php: only events that have
+ * not started). Members save or cancel a seat through
+ * api/event_booking.php; guests are sent to the login page. Members can
+ * also add their own event with the pop-up (api/event_create.php).
  */
 
 /* A real photo when the event has one, the drawn placeholder otherwise */
@@ -107,15 +113,42 @@ function eventSlideHtml(event) {
         <p class="event-poster__weekday">${date.toLocaleDateString('en-GB', { weekday: 'long' })}</p>
         <p class="event-poster__day">${String(date.getDate()).padStart(2, '0')}</p>
         <p class="event-poster__month">${date.toLocaleDateString('en-GB', { month: 'long' })}</p>
-        <p class="event-poster__it">${escapeHtml(event.title_it)}</p>
+        ${event.title_it ? `<p class="event-poster__it">${escapeHtml(event.title_it)}</p>` : ''}
         <h3 class="event-poster__title">${escapeHtml(event.title)}</h3>
-        <p><time datetime="${event.event_date}T${event.start_time}">${escapeHtml(event.location)}, ${event.start_time}</time></p>
+        <p><time datetime="${event.event_date}T${event.start_time}">${escapeHtml(event.location)}, ${event.start_time}</time>${event.added_by ? ` <span class="event-poster__by">&middot; added by ${escapeHtml(event.added_by)}</span>` : ''}</p>
         <div class="event-slide__actions">
-          ${'member' in document.body.dataset ? '' : '<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-bs-toggle="modal" data-bs-target="#joinModal">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>'}
+          <div class="event-booking" data-event-booking="${event.id}">${eventBookingHtml(event)}</div>
           ${shareMenuHtml({ title: event.title, text: `${dateText}, ${event.location}`, path: 'index.php#eventsTitle' }, 'share-btn share-btn--poster')}
         </div>
+        <p class="event-booking__status" data-event-status="${event.id}" role="status" aria-live="polite" tabindex="-1"></p>
       </div>
     </article>`;
+}
+
+/* "8 of 16 seats left". Events with no limit (capacity null) show nothing. */
+function seatsHtml(event) {
+  if (event.seats_left === null) return '';
+  const text = event.seats_left === 0 ? 'No seats left'
+    : event.seats_left === 1 ? 'Last seat left!'
+    : `${event.seats_left} of ${event.capacity} seats left`;
+  return `<span class="event-seats${event.seats_left <= 3 ? ' event-seats--low' : ''}"><i class="bi bi-person-fill" aria-hidden="true"></i> ${text}</span>`;
+}
+
+/* The button changes with who is looking and the event's state */
+function eventBookingHtml(event) {
+  const title = escapeHtml(event.title);
+  let action;
+  if (!('member' in document.body.dataset)) {                // guest
+    action = `<a class="ff-btn ff-btn--sable ff-btn--lg" href="login.php">Log in to save a seat <i class="bi bi-arrow-right" aria-hidden="true"></i></a>`;
+  } else if (event.booked_by_me) {                            // member with a seat
+    action = `<span class="event-booked"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> You're booked</span>
+      <button type="button" class="link-button event-cancel" data-cancel-event="${event.id}" aria-label="Cancel your seat at ${title}">Cancel</button>`;
+  } else if (event.seats_left === 0) {                        // full
+    action = `<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" disabled>Fully booked</button>`;
+  } else {                                                    // member, seats free
+    action = `<button type="button" class="ff-btn ff-btn--sable ff-btn--lg" data-book-event="${event.id}" aria-label="Save my seat at ${title}">Save my seat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>`;
+  }
+  return action + seatsHtml(event);
 }
 
 function eventPeekHtml(event, index, sliver) {
@@ -131,38 +164,325 @@ function eventPeekHtml(event, index, sliver) {
     </button>`;
 }
 
-async function setupEvents() {
-  const allEvents = await getEvents();
-  const root = document.getElementById('eventsCarousel');
-  const status = document.getElementById('eventsStatus');
-  const count = allEvents.length;
-  if (!root || !count || typeof bootstrap === 'undefined') return;
+/*
+ * The carousel loops both ways (Bootstrap wrap): "Next" on the last event
+ * shows the first, "Previous" on the first shows the last.
+ *
+ * Autoplay (WCAG 2.2.2 "Pause, Stop, Hide"): it moves on every 6 seconds,
+ * but never while the pointer is over it, a control inside it has keyboard
+ * focus, or it was touched in the last 10 seconds. The visible Pause / Play
+ * button stops it for good. It does not start by itself when the visitor
+ * prefers reduced motion. While it plays, "Event X of N" is not read out
+ * (aria-live off), so screen readers are not interrupted every 6 seconds.
+ */
+const EVENTS_AUTOPLAY_MS = 6000;
+const eventsState = {
+  list: [],               // the events from api/events.php
+  timer: null,
+  userPaused: false,      // the Pause button (or reduced motion)
+  holds: new Set(),       // 'hover', 'focus', 'touch', 'hidden': pause for now
+  touchTimer: null
+};
 
-  root.querySelector('.carousel-inner').innerHTML = allEvents.map((event, i) => `
-    <div class="carousel-item${i === 0 ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${count}">
+function eventsCarousel() { return document.getElementById('eventsCarousel'); }
+
+function stopEventsAutoplay() {
+  clearInterval(eventsState.timer);
+  eventsState.timer = null;
+}
+
+/* (Re)start the 6-second timer if nothing is holding the carousel still */
+function updateEventsAutoplay() {
+  stopEventsAutoplay();
+  const root = eventsCarousel();
+  const playing = eventsState.list.length > 1 && !eventsState.userPaused && eventsState.holds.size === 0;
+  document.getElementById('eventsStatus').setAttribute('aria-live', playing ? 'off' : 'polite');
+  if (playing) {
+    eventsState.timer = setInterval(() => bootstrap.Carousel.getOrCreateInstance(root).next(), EVENTS_AUTOPLAY_MS);
+  }
+  root.dataset.autoplay = playing ? 'on' : 'off';   // read by the tests and the CSS
+}
+
+function showPlayButton() {
+  const button = document.getElementById('eventsPlay');
+  button.innerHTML = eventsState.userPaused
+    ? '<i class="bi bi-play-fill" aria-hidden="true"></i> <span>Play</span>'
+    : '<i class="bi bi-pause-fill" aria-hidden="true"></i> <span>Pause</span>';
+  button.setAttribute('aria-label', eventsState.userPaused ? 'Play the events slideshow' : 'Pause the events slideshow');
+}
+
+/* Draw every slide. activeId: the event to show first (e.g. one just added). */
+function renderEvents(activeId) {
+  const root = eventsCarousel();
+  const list = eventsState.list;
+  const count = list.length;
+  const status = document.getElementById('eventsStatus');
+
+  bootstrap.Carousel.getInstance(root)?.dispose();    // its options (wrap) depend on the count
+  root.classList.toggle('event-stage--empty', count === 0);
+  root.classList.toggle('event-stage--single', count === 1);
+
+  if (!count) {
+    root.querySelector('.carousel-inner').innerHTML =
+      '<p class="event-empty">No upcoming events right now. Check back soon.</p>';
+    root.querySelector('.carousel-indicators').innerHTML = '';
+    status.textContent = '';
+    updateEventsAutoplay();
+    return;
+  }
+
+  const start = Math.max(0, list.findIndex(e => e.id === activeId));
+  root.querySelector('.carousel-inner').innerHTML = list.map((event, i) => `
+    <div class="carousel-item${i === start ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${count}">
       <div class="event-stage__row">
         ${eventSlideHtml(event)}
-        ${count > 1 ? eventPeekHtml(allEvents[(i + 1) % count], (i + 1) % count, false) : ''}
-        ${count > 2 ? eventPeekHtml(allEvents[(i + 2) % count], (i + 2) % count, true) : ''}
+        ${count > 1 ? eventPeekHtml(list[(i + 1) % count], (i + 1) % count, false) : ''}
+        ${count > 2 ? eventPeekHtml(list[(i + 2) % count], (i + 2) % count, true) : ''}
       </div>
     </div>`).join('');
 
-  root.querySelector('.carousel-indicators').innerHTML = allEvents.map((event, i) => `
-    <button type="button" data-bs-target="#eventsCarousel" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''}
-      aria-label="Event ${i + 1}: ${escapeHtml(event.title)}"></button>`).join('');
+  root.querySelector('.carousel-indicators').innerHTML = count > 1 ? list.map((event, i) => `
+    <button type="button" data-bs-target="#eventsCarousel" data-bs-slide-to="${i}"${i === start ? ' class="active" aria-current="true"' : ''}
+      aria-label="Event ${i + 1}: ${escapeHtml(event.title)}"></button>`).join('') : '';
 
-  const announce = i => { status.textContent = `Event ${i + 1} of ${count}`; };
-  announce(0);
-  root.addEventListener('slid.bs.carousel', event => announce(event.to));
-  bootstrap.Carousel.getOrCreateInstance(root, { interval: false, ride: false, wrap: true, touch: true, keyboard: true });
+  status.textContent = `Event ${start + 1} of ${count}`;
+  // One event: nothing to loop to (the arrows are hidden by .event-stage--single)
+  bootstrap.Carousel.getOrCreateInstance(root, { interval: false, ride: false, wrap: count > 1, touch: count > 1, keyboard: true });
+  updateEventsAutoplay();
+}
+
+async function loadEvents(activeId) {
+  try {
+    eventsState.list = await getEvents();              // data.js -> api/events.php
+  } catch (error) {
+    eventsState.list = [];
+    renderEvents();
+    eventsCarousel().querySelector('.carousel-inner').innerHTML =
+      '<p class="event-empty">We could not load the events. Please try again later.</p>';
+    return;
+  }
+  renderEvents(activeId);
+}
+
+async function setupEvents() {
+  const root = eventsCarousel();
+  if (!root || typeof bootstrap === 'undefined') return;
+
+  // Every listener is added once; renderEvents() only replaces the slides
+  root.addEventListener('slid.bs.carousel', event => {
+    document.getElementById('eventsStatus').textContent = `Event ${event.to + 1} of ${eventsState.list.length}`;
+    updateEventsAutoplay();   // a full 6 seconds on each event, also after a manual move
+  });
+
+  // Pause while the visitor is looking at it or using it
+  const hold = (name, on) => { on ? eventsState.holds.add(name) : eventsState.holds.delete(name); updateEventsAutoplay(); };
+  root.addEventListener('mouseenter', () => hold('hover', true));
+  root.addEventListener('mouseleave', () => hold('hover', false));
+  root.addEventListener('focusin', () => hold('focus', true));
+  root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget)) hold('focus', false); });
+  root.addEventListener('touchstart', () => {
+    hold('touch', true);
+    clearTimeout(eventsState.touchTimer);
+    eventsState.touchTimer = setTimeout(() => hold('touch', false), 10000);
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));
+
+  eventsState.userPaused = prefersReducedMotion();   // main.js
+  showPlayButton();
+  document.getElementById('eventsPlay').addEventListener('click', () => {
+    eventsState.userPaused = !eventsState.userPaused;
+    showPlayButton();
+    updateEventsAutoplay();
+  });
+
+  // Save my seat / Cancel (one listener for every slide)
+  root.addEventListener('click', async click => {
+    const button = click.target.closest('[data-book-event], [data-cancel-event]');
+    if (!button) return;
+    const booking = button.dataset.bookEvent ? 'book' : 'cancel';
+    const id = Number(button.dataset.bookEvent || button.dataset.cancelEvent);
+    const event = eventsState.list.find(e => e.id === id);
+    const message = root.querySelector(`[data-event-status="${id}"]`);
+    button.disabled = true;
+
+    try {
+      const result = await bookEvent(id, booking);   // data.js -> api/event_booking.php
+      event.booked_by_me = result.booked;
+      event.seats_left = result.seats_left;
+      message.textContent = result.message;
+    } catch (error) {
+      // 409 says why (full, started, already booked) and sends the latest state
+      if (error.data && 'booked' in error.data) {
+        event.booked_by_me = error.data.booked;
+        event.seats_left = error.data.seats_left;
+      }
+      message.innerHTML = error.status === 401
+        ? 'Your session has ended. <a href="login.php">Log in again</a> to save a seat.'
+        : escapeHtml(error.message);
+    }
+
+    const area = root.querySelector(`[data-event-booking="${id}"]`);
+    area.innerHTML = eventBookingHtml(event);
+    // Keep the keyboard in the same place: on the new button, or the message
+    (area.querySelector('button:not([disabled]), a') || message).focus();
+  });
+
+  setupEventForm();
+  await loadEvents();
+}
+
+/* "Add a new cooking event" pop-up (members only: includes/event-modal.php) */
+function setupEventForm() {
+  const form = document.getElementById('eventForm');
+  if (!form) return;
+  const modalElement = document.getElementById('eventModal');
+  const status = document.getElementById('eventFormStatus');
+  const el = form.elements;
+
+  /* Live preview: the poster as the carousel will show it. Placeholders
+     (in a lighter style) stand in until a field is filled. */
+  const preview = name => form.querySelector(`[data-preview="${name}"]`);
+  let photoUrl = null;
+  function setPreview(name, text, placeholder) {
+    preview(name).textContent = text || placeholder;
+    preview(name).classList.toggle('is-placeholder', !text);
+  }
+  function updatePreview() {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(el.event_date.value) ? parseDate(el.event_date.value) : null;
+    setPreview('title', el.title.value.trim(), 'Your event title');
+    setPreview('weekday', date && date.toLocaleDateString('en-GB', { weekday: 'long' }), 'Weekday');
+    setPreview('day', date && String(date.getDate()).padStart(2, '0'), '--');
+    setPreview('month', date && date.toLocaleDateString('en-GB', { month: 'long' }), 'Month');
+    const seats = parseInt(el.capacity.value, 10);
+    const seatsText = Number.isNaN(seats) ? '' : ` · ${seats} ${seats === 1 ? 'seat' : 'seats'}`;
+    preview('line').textContent = `${el.location.value.trim() || 'Location'}, ${el.start_time.value || 'time'}${seatsText}`;
+    preview('photo').src = photoUrl || 'assets/img/event-default.svg';
+  }
+  form.addEventListener('input', updatePreview);
+  form.addEventListener('change', updatePreview);
+
+  /* Description: a live "0 / 2000" counter */
+  const count = form.querySelector('[data-char-count]');
+  const updateCount = () => { count.textContent = el.description.value.length; };
+  el.description.addEventListener('input', updateCount);
+
+  /* Location chips. The chosen place is copied into the "location" field that
+     is sent; "Other…" shows that field so the member can type the place. */
+  const otherBox = document.getElementById('eventOtherBox');
+  const chosenPlace = () => form.querySelector('input[name="location_choice"]:checked');
+  function syncLocation() {
+    const isOther = chosenPlace()?.value === 'other';
+    otherBox.hidden = !isOther;
+    if (!isOther && el.location.getAttribute('aria-invalid') === 'true') showFieldError(el.location, '');
+  }
+  form.querySelectorAll('input[name="location_choice"]').forEach(radio => radio.addEventListener('change', () => {
+    el.location.value = radio.value === 'other' ? '' : radio.value;
+    syncLocation();
+    updatePreview();
+  }));
+
+  /* Seats: − / + stepper, 1 to 100 (same pattern as the cook-along servings) */
+  const fewer = form.querySelector('[data-seats="fewer"]');
+  const more = form.querySelector('[data-seats="more"]');
+  const MIN_SEATS = 1, MAX_SEATS = 100;
+  function syncSeats() {
+    const seats = parseInt(el.capacity.value, 10);
+    fewer.disabled = seats <= MIN_SEATS;
+    more.disabled = seats >= MAX_SEATS;
+  }
+  function stepSeats(button, change) {
+    const seats = parseInt(el.capacity.value, 10);
+    const start = Number.isNaN(seats) ? 12 : seats;
+    el.capacity.value = Math.min(MAX_SEATS, Math.max(MIN_SEATS, start + change));
+    el.capacity.dispatchEvent(new Event('input', { bubbles: true }));   // re-check and update the preview
+    syncSeats();
+    if (button.disabled) el.capacity.focus();   // a disabled button would drop the focus
+  }
+  fewer.addEventListener('click', () => stepSeats(fewer, -1));
+  more.addEventListener('click', () => stepSeats(more, 1));
+  el.capacity.addEventListener('input', syncSeats);
+
+  /* Photo: drop zone and preview (forms.js); the poster shows it too */
+  setupDropZone(form.querySelector('.event-dropzone'), el.photo);
+  setupPhotoPreview({
+    input: el.photo,
+    preview: document.getElementById('eventPhotoPreview'),
+    image: document.getElementById('eventPhotoPreviewImg'),
+    removeButton: document.getElementById('eventPhotoRemove'),
+    nameElement: document.getElementById('eventPhotoName'),
+    onChange: url => { photoUrl = url; updatePreview(); }
+  });
+
+  // After a reset everything shown is worked out again from the fields
+  function syncAll() { syncLocation(); syncSeats(); updateCount(); updatePreview(); }
+  form.addEventListener('reset', () => setTimeout(syncAll));
+  syncAll();
+
+  // Re-check the start time when the date changes ("later today" depends on both)
+  el.event_date.addEventListener('change', () => {
+    const time = el.start_time;
+    if (time.getAttribute('aria-invalid') === 'true') showFieldError(time, getFieldError(time));
+  });
+
+  // Focus the title when the pop-up opens (Bootstrap returns focus to the
+  // "Add a cooking event" button when it closes)
+  modalElement.addEventListener('shown.bs.modal', () => el.title.focus());
+
+  // Start each visit with a clean form
+  modalElement.addEventListener('hidden.bs.modal', () => {
+    if (!form.dataset.sending) { form.reset(); clearFormErrors(form); status.textContent = ''; }
+  });
+
+  // The server names the field "location"; while a chip is chosen that field
+  // is hidden, so its message goes on the chips instead
+  const fieldFor = name => {
+    if (name === 'location' && otherBox.hidden) return form.querySelector('input[name="location_choice"]');
+    return el[name] instanceof RadioNodeList ? el[name][0] : el[name];
+  };
+
+  setupValidatedForm(form, async (validForm, event) => {
+    event.preventDefault();
+    const button = validForm.querySelector('[type="submit"]');
+    button.disabled = true;
+    validForm.dataset.sending = '1';
+    status.textContent = 'Saving your event…';
+
+    let result;
+    try {
+      result = await createEvent(new FormData(validForm));   // data.js -> api/event_create.php
+    } catch (error) {
+      button.disabled = false;
+      delete validForm.dataset.sending;
+      const errors = (error.data && error.data.errors) || {};
+      const wrong = Object.keys(errors).map(name => [fieldFor(name), errors[name]]).filter(([field]) => field);
+      if (wrong.length) {
+        status.textContent = '';
+        wrong.forEach(([field, message]) => showFieldError(field, message));
+        // Focus the first wrong field in the order they appear on screen
+        wrong.map(([field]) => field).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)[0].focus();
+      } else {
+        status.innerHTML = error.status === 401
+          ? 'Your session has ended. <a href="login.php">Log in again</a> to add an event.'
+          : escapeHtml(error.message);
+      }
+      return;
+    }
+
+    button.disabled = false;
+    delete validForm.dataset.sending;
+    bootstrap.Modal.getOrCreateInstance(modalElement).hide();   // the hidden event resets the form
+    const message = document.getElementById('eventsMessage');
+    message.innerHTML = `<i class="bi bi-check-circle-fill" aria-hidden="true"></i> Your event is live: <strong>${escapeHtml(result.event.title)}</strong>. Other members can now save a seat.`;
+    await loadEvents(result.event.id);                       // sorted by date, opened on the new event
+  });
 }
 
 
 /* ---------- 5. Mission counters -------------------------------------- */
 /* Live totals from data.js, then a count-up from 0 when they come into view */
 async function setupMissionStats() {
-  const [allRecipes, allPosts] = await Promise.all([getRecipes(), getPosts()]);
-  const totals = { recipes: allRecipes.length, posts: allPosts.length };
+  const [allRecipes, allPosts] = await Promise.all([getRecipes(), getPosts().catch(() => null)]);
+  const totals = { recipes: allRecipes.length, posts: allPosts ? allPosts.length : 0 };
   const counters = document.querySelectorAll('[data-count]');
   counters.forEach(el => {
     if (el.dataset.stat) el.dataset.count = totals[el.dataset.stat];

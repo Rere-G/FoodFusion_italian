@@ -3,6 +3,15 @@ $pageTitle   = 'Community cookbook';
 $currentPage = 'community';
 $pageScripts = ['assets/js/community.js'];
 include 'includes/header.php';
+
+// A member's "Where you cook" is filled in from their profile
+$member = current_user();
+$memberLocation = '';
+if ($member) {
+    $find = db()->prepare('SELECT location FROM users WHERE user_id = ?');
+    $find->execute([$member['id']]);
+    $memberLocation = (string) $find->fetchColumn();
+}
 ?>
 
 <main id="main">
@@ -70,6 +79,8 @@ include 'includes/header.php';
             </div>
           </div>
           <p class="visually-hidden" id="feedStatus" aria-live="polite"></p>
+          <!-- Messages from likes and comments, e.g. "Log in to like posts" (community.js) -->
+          <p class="form-status form-status--box" id="feedMessage" role="status" aria-live="polite"></p>
 
           <div class="feed" id="postFeed"><p class="loading-note">Loading posts&hellip;</p></div>
         </div>
@@ -85,7 +96,7 @@ include 'includes/header.php';
         <div class="col-lg-4">
           <h2 class="ff-heading" id="shareTitle">Share with the community</h2>
           <p class="ff-italian ff-italian--lg ff-italian--navy">Condividi</p>
-          <p class="mt-3">Post a family recipe, a tip that saves you time, or the story behind a dish.</p>
+          <p class="mt-3">Post a family recipe, a tip that saves you time, or the story behind a dish. Sharing, liking and commenting are for members, so every post has a real cook behind it.</p>
           <h3 class="h5 fw-bold mt-4">Community guidelines</h3>
           <ul>
             <li>Share your own recipes and photos, or say where they came from.</li>
@@ -96,9 +107,22 @@ include 'includes/header.php';
         </div>
 
         <div class="col-lg-8">
+          <?php if (!$member): ?>
+            <!-- Guests read the feed; sharing needs an account (every post belongs to a member) -->
+            <div class="form-card share-login">
+              <p class="share-login__it" lang="it">Prima, entra in cucina</p>
+              <h3 class="h4 fw-bold">Log in to share your recipe</h3>
+              <p>Members can post recipes, tips and stories, like posts and join the conversation in the comments.</p>
+              <div class="d-flex flex-wrap gap-2 mt-3">
+                <a class="ff-btn ff-btn--primary" href="login.php"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Log in</a>
+                <a class="ff-btn ff-btn--outline" href="register.php">Create an account</a>
+              </div>
+            </div>
+          <?php else: ?>
           <!--
-            Field names match the future community_posts table.
-            Phase 2: this form posts to api/submit_recipe.php (the web service).
+            The web service: this form is sent by community.js (fetch) to
+            api/submit_recipe.php, which checks it again and saves it to
+            community_posts plus community_recipes / cooking_tips / culinary_stories.
             enctype="multipart/form-data" is needed to upload the photo.
           -->
           <form class="form-card" id="postForm" action="api/submit_recipe.php" method="post" enctype="multipart/form-data" novalidate>
@@ -115,13 +139,13 @@ include 'includes/header.php';
             </fieldset>
 
             <div class="row g-3 mt-2">
-              <div class="col-md-6 ff-field">
-                <label for="postName">Your first name</label>
-                <input id="postName" name="user_name" type="text" required maxlength="50" autocomplete="given-name">
+              <div class="col-12">
+                <p class="share-as m-0">Posting as <strong><?= htmlspecialchars($member['first_name']) ?></strong></p>
               </div>
               <div class="col-md-6 ff-field">
                 <label for="postLocation">Where you cook (optional)</label>
-                <input id="postLocation" name="user_location" type="text" maxlength="60" placeholder="e.g. Leeds">
+                <input id="postLocation" name="user_location" type="text" maxlength="60" placeholder="e.g. Leeds" value="<?= htmlspecialchars($memberLocation) ?>" aria-describedby="postLocationHint">
+                <p class="ff-hint" id="postLocationHint">Shown next to your name on all your posts.</p>
               </div>
               <div class="col-md-8 ff-field">
                 <label for="postTitle">Title</label>
@@ -215,6 +239,7 @@ include 'includes/header.php';
             <button type="submit" class="ff-btn ff-btn--primary ff-btn--lg mt-4"><i class="bi bi-send" aria-hidden="true"></i> Share with the community</button>
             <p class="form-status form-status--box" id="postStatus" role="status" aria-live="polite"></p>
           </form>
+          <?php endif; ?>
         </div>
       </div>
     </div>

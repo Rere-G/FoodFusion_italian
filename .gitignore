@@ -14,3 +14,10 @@ node_modules/
 
 # Phase 2: local database password file (never commit real credentials)
 foodfusion/includes/config.local.php
+
+# Photos members upload to the Community Cookbook (stage 6)
+foodfusion/uploads/community/*
+!foodfusion/uploads/community/.gitkeep
+# Photos members upload with the "Add a cooking event" pop-up (stage 6c)
+foodfusion/uploads/events/*
+!foodfusion/uploads/events/.gitkeep

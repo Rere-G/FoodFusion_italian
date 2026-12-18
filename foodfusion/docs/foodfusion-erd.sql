@@ -1,4 +1,4 @@
--- FoodFusion database (34 tables, 41 relationships), MySQL 8 / MariaDB (XAMPP)
+-- FoodFusion database (34 tables, 42 relationships), MySQL 8 / MariaDB (XAMPP)
 -- Generated from docs/foodfusion-erd.dbml (same sections, same order).
 -- draw.io: Arrange > Insert > Advanced > SQL, paste this file, choose MySQL, Insert.
 -- Tables are listed so that each one only refers to tables created before it.
@@ -284,16 +284,18 @@ CREATE TABLE events (
   host_member_id INT UNSIGNED NULL,
   cuisine_id TINYINT UNSIGNED NULL,
   title VARCHAR(100) NOT NULL,
-  title_it VARCHAR(100) NOT NULL,
+  title_it VARCHAR(100) NULL,
   description TEXT NULL,
   event_date DATE NOT NULL,
   start_time TIME NOT NULL,
   location VARCHAR(100) NOT NULL,
   capacity SMALLINT UNSIGNED NULL,
   image_path VARCHAR(255) NULL,
+  created_by_user_id INT UNSIGNED NULL,
   PRIMARY KEY (event_id),
   FOREIGN KEY (host_member_id) REFERENCES team_members (member_id) ON DELETE SET NULL,
-  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id) ON DELETE SET NULL
+  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id) ON DELETE SET NULL,
+  FOREIGN KEY (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE event_bookings (

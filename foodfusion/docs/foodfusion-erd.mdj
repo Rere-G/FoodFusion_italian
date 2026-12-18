@@ -192,7 +192,7 @@
 							"top": -60,
 							"width": 600,
 							"height": 26,
-							"text": "FoodFusion database: overview (34 tables, 41 relationships)"
+							"text": "FoodFusion database: overview (34 tables, 42 relationships)"
 						},
 						{
 							"_type": "UMLTextView",
@@ -2378,9 +2378,9 @@
 									"lineColor": "#2F5D8A",
 									"fillColor": "#DCE8F7",
 									"font": "Arial;13;1",
-									"left": 720,
+									"left": 640,
 									"top": 295,
-									"width": 90,
+									"width": 170,
 									"height": 13,
 									"text": "users"
 								},
@@ -2406,9 +2406,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 318,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2423,9 +2423,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 333,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2440,9 +2440,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 348,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2457,9 +2457,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 363,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2474,9 +2474,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 378,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2491,9 +2491,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 393,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2508,9 +2508,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 408,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2525,9 +2525,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 423,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2542,9 +2542,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 438,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2559,9 +2559,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 453,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2576,9 +2576,9 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 468,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										},
 										{
@@ -2593,18 +2593,18 @@
 											"lineColor": "#2F5D8A",
 											"fillColor": "#DCE8F7",
 											"font": "Arial;13;0",
-											"left": 725,
+											"left": 685,
 											"top": 483,
-											"width": 80,
+											"width": 120,
 											"height": 13
 										}
 									],
 									"lineColor": "#2F5D8A",
 									"fillColor": "#DCE8F7",
 									"font": "Arial;13;0",
-									"left": 720,
+									"left": 640,
 									"top": 313,
-									"width": 90,
+									"width": 170,
 									"height": 10,
 									"visible": false
 								}
@@ -2612,9 +2612,9 @@
 							"lineColor": "#2F5D8A",
 							"fillColor": "#DCE8F7",
 							"font": "Arial;13;0",
-							"left": 720,
+							"left": 680,
 							"top": 290,
-							"width": 90,
+							"width": 130,
 							"height": 23,
 							"suppressColumns": true,
 							"nameLabel": {
@@ -4038,6 +4038,23 @@
 											"font": "Arial;13;0",
 											"left": 255,
 											"top": 718,
+											"width": 80,
+											"height": 13
+										},
+										{
+											"_type": "ERDColumnView",
+											"_id": "AAABqCfT8MbTJ+ANzOx=",
+											"_parent": {
+												"$ref": "AAABpGdCWgHladQuNyQ="
+											},
+											"model": {
+												"$ref": "AAABqCj4A/8uGhg7N0O="
+											},
+											"lineColor": "#2F5D8A",
+											"fillColor": "#DCE8F7",
+											"font": "Arial;13;0",
+											"left": 255,
+											"top": 733,
 											"width": 80,
 											"height": 13
 										}
@@ -7812,7 +7829,7 @@
 								"$ref": "AAABpGHsXim5ovcyv4k="
 							},
 							"lineStyle": 0,
-							"points": "720:310;540:310",
+							"points": "680:310;540:310",
 							"nameLabel": {
 								"$ref": "AAABpGOW9C9v/4U5p//="
 							},
@@ -8887,6 +8904,88 @@
 							},
 							"headNameLabel": {
 								"$ref": "AAABpG0dyG1bnN2345p="
+							}
+						},
+						{
+							"_type": "ERDRelationshipView",
+							"_id": "AAABqCv38rY6QLN/tnf=",
+							"_parent": {
+								"$ref": "AAABpGBP1h285HPtqlL="
+							},
+							"model": {
+								"$ref": "AAABqCe33rSqs4+y1go="
+							},
+							"subViews": [
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqCYniPdgbOqqQ1I=",
+									"_parent": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"visible": false,
+									"left": 700,
+									"top": 313,
+									"alpha": 1.5707963267948966,
+									"distance": 15,
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqC/WzJuwY6xPbE1=",
+									"_parent": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"left": 700,
+									"top": 313,
+									"alpha": 0.5235987755982988,
+									"distance": 30,
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqCbOqgBjGO3fY1K=",
+									"_parent": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCv38rY6QLN/tnf="
+									},
+									"left": 300,
+									"top": 540,
+									"alpha": -0.5235987755982988,
+									"distance": 30
+								}
+							],
+							"lineColor": "#33414E",
+							"font": "Arial;13;0",
+							"head": {
+								"$ref": "AAABpGO7FcG9RHI+Vyr="
+							},
+							"tail": {
+								"$ref": "AAABpGHsXim5ovcyv4k="
+							},
+							"lineStyle": 0,
+							"points": "700:313;700:470;300:470;300:540",
+							"nameLabel": {
+								"$ref": "AAABqCYniPdgbOqqQ1I="
+							},
+							"tailNameLabel": {
+								"$ref": "AAABqC/WzJuwY6xPbE1="
+							},
+							"headNameLabel": {
+								"$ref": "AAABqCbOqgBjGO3fY1K="
 							}
 						}
 					],
@@ -16067,6 +16166,23 @@
 											"top": 218,
 											"width": 300,
 											"height": 13
+										},
+										{
+											"_type": "ERDColumnView",
+											"_id": "AAABqCBaiYuxCL4sUzY=",
+											"_parent": {
+												"$ref": "AAABpG1q3spNX8G9J6/="
+											},
+											"model": {
+												"$ref": "AAABqCj4A/8uGhg7N0O="
+											},
+											"lineColor": "#2F5D8A",
+											"fillColor": "#DCE8F7",
+											"font": "Arial;13;0",
+											"left": 745,
+											"top": 233,
+											"width": 300,
+											"height": 13
 										}
 									],
 									"lineColor": "#2F5D8A",
@@ -16075,7 +16191,7 @@
 									"left": 740,
 									"top": 63,
 									"width": 310,
-									"height": 173
+									"height": 188
 								}
 							],
 							"lineColor": "#2F5D8A",
@@ -16084,7 +16200,7 @@
 							"left": 740,
 							"top": 40,
 							"width": 310,
-							"height": 196,
+							"height": 211,
 							"nameLabel": {
 								"$ref": "AAABpG3s8k1chM4uiw5="
 							},
@@ -17202,6 +17318,88 @@
 							},
 							"headNameLabel": {
 								"$ref": "AAABpGoPbKWGH5IDNEe="
+							}
+						},
+						{
+							"_type": "ERDRelationshipView",
+							"_id": "AAABqCIboxwaMC+8iGr=",
+							"_parent": {
+								"$ref": "AAABpGsSvKz/dIFakA4="
+							},
+							"model": {
+								"$ref": "AAABqCe33rSqs4+y1go="
+							},
+							"subViews": [
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqCz7/7pdDpoxHr6=",
+									"_parent": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"visible": false,
+									"left": 1150,
+									"top": 341,
+									"alpha": 1.5707963267948966,
+									"distance": 15,
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqCA0Ylj1Ew8zB+z=",
+									"_parent": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"left": 1150,
+									"top": 341,
+									"alpha": 0.5235987755982988,
+									"distance": 30,
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAABqCTviGLws5vBH60=",
+									"_parent": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"font": "Arial;13;0",
+									"height": 13,
+									"hostEdge": {
+										"$ref": "AAABqCIboxwaMC+8iGr="
+									},
+									"left": 1050,
+									"top": 240,
+									"alpha": -0.5235987755982988,
+									"distance": 30
+								}
+							],
+							"lineColor": "#33414E",
+							"font": "Arial;13;0",
+							"head": {
+								"$ref": "AAABpGJ/Xlc18K4FGmV="
+							},
+							"tail": {
+								"$ref": "AAABpGGUuhEuSR89kkV="
+							},
+							"lineStyle": 0,
+							"points": "1150:341;1100:341;1100:240;1050:240",
+							"nameLabel": {
+								"$ref": "AAABqCz7/7pdDpoxHr6="
+							},
+							"tailNameLabel": {
+								"$ref": "AAABqCA0Ylj1Ew8zB+z="
+							},
+							"headNameLabel": {
+								"$ref": "AAABqCTviGLws5vBH60="
 							}
 						}
 					]
@@ -20287,6 +20485,36 @@
 								},
 								"cardinality": "0..*"
 							}
+						},
+						{
+							"_type": "ERDRelationship",
+							"_id": "AAABqCe33rSqs4+y1go=",
+							"_parent": {
+								"$ref": "AAABongITkkCkQAVsx4="
+							},
+							"documentation": "events.created_by_user_id -> users.user_id\nOne-to-many, ON DELETE SET NULL\nIdentifying in the schema: no (the FK is not part of the child table's primary key). Drawn as a solid line like every relationship in this diagram.",
+							"end1": {
+								"_type": "ERDRelationshipEnd",
+								"_id": "AAABqCn7DBXnUffg4vL=",
+								"_parent": {
+									"$ref": "AAABqCe33rSqs4+y1go="
+								},
+								"reference": {
+									"$ref": "AAABongITkkCkQAVsx4="
+								},
+								"cardinality": "0..1"
+							},
+							"end2": {
+								"_type": "ERDRelationshipEnd",
+								"_id": "AAABqCVrcTut24w485X=",
+								"_parent": {
+									"$ref": "AAABqCe33rSqs4+y1go="
+								},
+								"reference": {
+									"$ref": "AAABongITveoPoryaYE="
+								},
+								"cardinality": "0..*"
+							}
 						}
 					],
 					"documentation": "Table type: Main table. Module: Accounts & security.",
@@ -23051,7 +23279,9 @@
 							},
 							"name": "title_it",
 							"type": "VARCHAR",
-							"length": "100"
+							"length": "100",
+							"nullable": true,
+							"documentation": "Empty for events members add"
 						},
 						{
 							"_type": "ERDColumn",
@@ -23115,6 +23345,23 @@
 							"name": "image_path",
 							"type": "VARCHAR",
 							"length": "255",
+							"nullable": true,
+							"documentation": "NULL = the default event picture"
+						},
+						{
+							"_type": "ERDColumn",
+							"_id": "AAABqCj4A/8uGhg7N0O=",
+							"_parent": {
+								"$ref": "AAABongITveoPoryaYE="
+							},
+							"name": "created_by_user_id",
+							"documentation": "Member who added the event with the pop-up; NULL for team events",
+							"type": "INT UNSIGNED",
+							"length": 0,
+							"foreignKey": true,
+							"referenceTo": {
+								"$ref": "AAABongITkq5mOt3AWU="
+							},
 							"nullable": true
 						}
 					]

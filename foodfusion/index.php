@@ -439,16 +439,37 @@ include 'includes/header.php';
           <h2 class="ff-heading" id="eventsTitle">Cook with us</h2>
           <p class="ff-italian ff-italian--lg ff-italian--navy">Prossimi eventi</p>
         </div>
-        <p class="carousel-nav__status" id="eventsStatus" aria-live="polite"></p>
+        <div class="events-head__side">
+          <p class="carousel-nav__status" id="eventsStatus" aria-live="polite"></p>
+          <?php if (current_user()): ?>
+            <!-- Members add their own event (includes/event-modal.php, api/event_create.php) -->
+            <button type="button" class="ff-btn ff-btn--primary" data-bs-toggle="modal" data-bs-target="#eventModal">
+              <i class="bi bi-calendar-plus" aria-hidden="true"></i> Add a cooking event
+            </button>
+          <?php else: ?>
+            <!-- Guests are asked to join first -->
+            <button type="button" class="ff-btn ff-btn--primary" data-bs-toggle="modal" data-bs-target="#joinModal">
+              <i class="bi bi-calendar-plus" aria-hidden="true"></i> Add a cooking event
+            </button>
+          <?php endif; ?>
+        </div>
       </div>
+      <p class="form-status form-status--box events-message" id="eventsMessage" role="status" aria-live="polite" tabindex="-1"></p>
 
       <!-- Big photo slide with the next events peeking in (home.js).
-           No data-bs-ride: the carousel only moves when the visitor asks it to -->
+           It loops both ways. home.js moves it on every 6 seconds, with a
+           Pause button; it pauses on hover, keyboard focus and touch, and
+           does not start by itself when reduced motion is preferred. -->
       <div id="eventsCarousel" class="carousel slide event-stage mt-4" aria-roledescription="carousel" aria-labelledby="eventsTitle">
         <div class="carousel-inner"><p class="loading-note">Loading events&hellip;</p></div>
         <div class="event-stage__controls">
           <button type="button" class="icon-btn icon-btn--lg event-stage__arrow event-stage__arrow--prev" data-bs-target="#eventsCarousel" data-bs-slide="prev" aria-label="Previous event"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
-          <div class="carousel-indicators ff-carousel__dots"></div>
+          <div class="event-stage__middle">
+            <div class="carousel-indicators ff-carousel__dots"></div>
+            <button type="button" class="event-stage__play" id="eventsPlay">
+              <i class="bi bi-pause-fill" aria-hidden="true"></i> <span>Pause</span>
+            </button>
+          </div>
           <button type="button" class="icon-btn icon-btn--lg event-stage__arrow event-stage__arrow--next" data-bs-target="#eventsCarousel" data-bs-slide="next" aria-label="Next event"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -457,4 +478,5 @@ include 'includes/header.php';
 
 </main>
 
+<?php if (current_user()) include 'includes/event-modal.php'; ?>
 <?php include 'includes/footer.php'; ?>

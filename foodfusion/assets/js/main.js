@@ -57,10 +57,11 @@ function dietaryLabel(dietary) {
 /*
  * Turn "2026-11-14" into a Date at local midnight.
  * (new Date('2026-11-14') would be UTC midnight, which can show the
- * wrong day in some time zones.)
+ * wrong day in some time zones.) A time after the date, as the web
+ * service sends it ("2026-11-14T18:30:00"), is ignored.
  */
 function parseDate(isoDate) {
-  const [year, month, day] = isoDate.split('-').map(Number);
+  const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 

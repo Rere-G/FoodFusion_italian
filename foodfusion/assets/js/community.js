@@ -4,9 +4,13 @@
    2. Feed: filter by type, sort, like, comment, share
    3. "Share with the community" form (recipe submission)
 
-   Likes, comments and new posts go through likePost(), addComment() and
-   submitPost() in data.js. In phase 2 those become calls to the PHP web
-   service, and this file does not need to change.
+   Posts come from the database through getPosts() in data.js
+   (api/posts.php). Likes, comments and new posts go through likePost(),
+   addComment() and submitPost(), which call the web service
+   (api/like.php, api/comment.php, api/submit_recipe.php).
+   Guests can read everything; liking, commenting and sharing need a
+   member account, because every post, comment and like is stored with
+   the member's user_id.
    ===================================================================== */
 
 'use strict';
@@ -24,7 +28,7 @@ function featuredCardHtml(post, index) {
         <p class="type-badge type-badge--${post.type}">${POST_TYPE_LABELS[post.type]}</p>
         <div class="photo-placeholder featured-post__photo">Photo: ${escapeHtml(post.image_alt)}</div>
         <h3 class="featured-post__title">${escapeHtml(post.title)}</h3>
-        <p class="featured-post__by">By <strong>${escapeHtml(post.user_name)}</strong>, ${escapeHtml(post.user_location)}</p>
+        <p class="featured-post__by">By <strong>${escapeHtml(post.user_name)}</strong>${post.user_location ? `, ${escapeHtml(post.user_location)}` : ''}</p>
         <p>${escapeHtml(post.body)}</p>
         <a class="fw-bold mt-auto" href="#post-${post.id}">Read the full ${POST_TYPE_LABELS[post.type].toLowerCase()}</a>
       </article>
@@ -34,7 +38,13 @@ function featuredCardHtml(post, index) {
 async function setupFeaturedCarousel() {
   const root = document.getElementById('featuredCarousel');
   if (!root) return;
-  const featured = (await getPosts()).filter(post => post.featured);
+  let featured;
+  try {
+    featured = (await getPosts()).filter(post => post.featured);
+  } catch (error) {
+    root.querySelector('.carousel-inner').innerHTML = `<p class="empty-state">${escapeHtml(error.message)}</p>`;
+    return;
+  }
   setupGroupedCarousel({                                   // from main.js
     root,
     items: featured,
@@ -50,9 +60,16 @@ async function setupFeaturedCarousel() {
 const feedState = {
   type: 'all',          // all | recipe | tip | story
   sort: 'newest',       // newest | popular
-  likedIds: new Set(),  // posts this visitor liked (phase 2: stored in the likes table)
   openComments: new Set()
 };
+
+// <body data-member="Name"> is only there when someone is logged in (includes/header.php)
+const isMember = () => 'member' in document.body.dataset;
+
+/* A short message above the feed, e.g. after a like fails */
+function showFeedMessage(html) {
+  document.getElementById('feedMessage').innerHTML = html;
+}
 
 /*
  * Each type of post has its own Italian look (styles: section 19 of style.css):
@@ -111,10 +128,9 @@ function recipeDetailsHtml(post) {
 }
 
 function postHtml(post, postComments, index) {
-  const liked = feedState.likedIds.has(post.id);
+  const liked = post.liked_by_me;
   const commentsOpen = feedState.openComments.has(post.id);
   const kind = POST_KIND[post.type];
-  const memberName = document.body.dataset.member || '';
   const mark = postmark(post.created_at);
   const topic = post.type === 'tip' && TIP_TOPIC_LABELS[post.topic] ? ` &middot; ${TIP_TOPIC_LABELS[post.topic]}` : '';
   // Stories and tips sit at a slight, alternating angle, like paper on a table
@@ -159,10 +175,14 @@ function postHtml(post, postComments, index) {
         </div>
 
       <div class="post__actions">
-        <button type="button" class="like-btn" data-like-post="${post.id}" aria-pressed="${liked}"
-                aria-label="${liked ? 'Unlike' : 'Like'} ${escapeHtml(post.title)}, ${post.likes} likes">
-          <i class="bi ${liked ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i> ${post.likes}
-        </button>
+        ${isMember() ? `
+          <button type="button" class="like-btn" data-like-post="${post.id}" aria-pressed="${liked}"
+                  aria-label="${liked ? 'Unlike' : 'Like'} ${escapeHtml(post.title)}, ${post.likes} likes">
+            <i class="bi ${liked ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i> ${post.likes}
+          </button>` : `
+          <a class="like-btn" href="login.php" aria-label="Log in to like ${escapeHtml(post.title)}, ${post.likes} likes">
+            <i class="bi bi-heart" aria-hidden="true"></i> ${post.likes}
+          </a>`}
         <button type="button" class="comment-toggle" data-toggle-comments="${post.id}"
                 aria-expanded="${commentsOpen}" aria-controls="comments-${post.id}">
           <i class="bi bi-chat" aria-hidden="true"></i> ${postComments.length} ${postComments.length === 1 ? 'comment' : 'comments'}
@@ -178,20 +198,16 @@ function postHtml(post, postComments, index) {
               <p class="m-0">${escapeHtml(c.body)}</p>
             </li>`).join('') : '<li class="comments__empty">No comments yet. Be the first.</li>'}
         </ul>
-        <form class="comment-form" data-comment-form="${post.id}" action="api/comment.php" method="post" novalidate>
-          <input type="hidden" name="post_id" value="${post.id}">
-          <div class="row g-2">
-            <div class="col-sm-4 ff-field">
-              <label for="commentName-${post.id}">Your name</label>
-              <input id="commentName-${post.id}" name="user_name" type="text" required maxlength="50" autocomplete="given-name" value="${escapeHtml(memberName)}">
+        ${isMember() ? `
+          <form class="comment-form" data-comment-form="${post.id}" action="api/comment.php" method="post" novalidate>
+            <input type="hidden" name="post_id" value="${post.id}">
+            <div class="ff-field">
+              <label for="commentBody-${post.id}">Your comment, ${escapeHtml(document.body.dataset.member)}</label>
+              <textarea id="commentBody-${post.id}" name="body" rows="2" required minlength="3" maxlength="500" data-error-message="Write a comment of at least 3 characters."></textarea>
             </div>
-            <div class="col-sm-8 ff-field">
-              <label for="commentBody-${post.id}">Comment</label>
-              <textarea id="commentBody-${post.id}" name="body" rows="2" required minlength="3" maxlength="500" data-error-message="Write a comment before posting."></textarea>
-            </div>
-          </div>
-          <button type="submit" class="ff-btn ff-btn--navy mt-2">Post comment</button>
-        </form>
+            <button type="submit" class="ff-btn ff-btn--navy mt-2">Post comment</button>
+          </form>` : `
+          <p class="comments__login m-0"><a class="fw-bold" href="login.php">Log in</a> or <a class="fw-bold" href="register.php">create an account</a> to join the conversation.</p>`}
       </div>
       </div>
     </article>`;
@@ -199,18 +215,22 @@ function postHtml(post, postComments, index) {
 
 async function renderFeed(focusSelector) {
   const feed = document.getElementById('postFeed');
-  const allPosts = await getPosts();
+  let allPosts;
+  try {
+    allPosts = await getPosts();
+  } catch (error) {
+    feed.innerHTML = `<p class="empty-state">${escapeHtml(error.message)}</p>`;
+    return;
+  }
 
   let shown = feedState.type === 'all' ? allPosts : allPosts.filter(post => post.type === feedState.type);
   shown = [...shown].sort((a, b) => feedState.sort === 'popular'
     ? b.likes - a.likes
     : b.created_at.localeCompare(a.created_at));
 
-  // Load the comments for every post shown (phase 2: one request per post, or one combined request)
-  const commentLists = await Promise.all(shown.map(post => getComments(post.id)));
-
+  // api/posts.php already sent each post's comments with it
   feed.innerHTML = shown.length
-    ? shown.map((post, i) => postHtml(post, commentLists[i], i)).join('')
+    ? shown.map((post, i) => postHtml(post, post.comments, i)).join('')
     : '<p class="empty-state">No posts of this type yet.</p>';
 
   const typeName = feedState.type === 'all' ? 'posts' : `${POST_TYPE_LABELS[feedState.type].toLowerCase()} posts`;
@@ -225,10 +245,20 @@ async function renderFeed(focusSelector) {
   }
 }
 
+/* Sent with fetch (no page reload) to api/comment.php */
 async function onCommentSubmit(form, event) {
-  event.preventDefault();   // phase 1: no page reload; phase 2: addComment() calls api/comment.php
+  event.preventDefault();
   const postId = Number(form.dataset.commentForm);
-  await addComment(postId, form.elements.user_name.value.trim(), form.elements.body.value.trim());
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await addComment(postId, form.elements.body.value.trim());
+  } catch (error) {
+    button.disabled = false;
+    showFieldError(form.elements.body, error.message);   // forms.js
+    form.elements.body.focus();
+    return;
+  }
   feedState.openComments.add(postId);
   await renderFeed(`[data-toggle-comments="${postId}"]`);
 }
@@ -256,9 +286,16 @@ function setupFeed() {
     const likeButton = event.target.closest('[data-like-post]');
     if (likeButton) {
       const id = Number(likeButton.dataset.likePost);
-      const nowLiked = !feedState.likedIds.has(id);
-      nowLiked ? feedState.likedIds.add(id) : feedState.likedIds.delete(id);
-      await likePost(id, nowLiked);              // data.js (phase 2: api/like.php)
+      const nowLiked = likeButton.getAttribute('aria-pressed') !== 'true';
+      likeButton.disabled = true;
+      try {
+        await likePost(id, nowLiked);            // data.js -> api/like.php
+        showFeedMessage('');
+      } catch (error) {
+        showFeedMessage(error.status === 401
+          ? 'Your session has ended. <a href="login.php">Log in again</a> to like posts.'
+          : escapeHtml(error.message));
+      }
       await renderFeed(`[data-like-post="${id}"]`);
       return;
     }
@@ -311,72 +348,49 @@ function setupPostForm() {
   // One item per line -> an array, ignoring empty lines
   const lines = text => text.split('\n').map(line => line.trim()).filter(Boolean);
 
-  // A logged-in member's first name is filled in for them
-  const memberName = document.body.dataset.member || '';
-  const fillName = () => { if (memberName && !form.elements.user_name.value) form.elements.user_name.value = memberName; };
-  fillName();
-
-  /* Photo preview. The chosen photo is shown under the field, and the same
-     picture goes on the post. URL.createObjectURL() lets the page show a
-     file from the visitor's computer without uploading it anywhere. */
-  const photoInput = document.getElementById('postPhoto');
-  const preview = document.getElementById('postPhotoPreview');
-  const previewImg = document.getElementById('postPhotoPreviewImg');
-  let photoUrl = null;
-
-  function clearPhoto(keepUrl) {
-    if (photoUrl && !keepUrl) URL.revokeObjectURL(photoUrl);   // free the memory
-    photoUrl = null;
-    previewImg.removeAttribute('src');
-    preview.hidden = true;
-  }
-
-  photoInput.addEventListener('change', () => {
-    clearPhoto();
-    const file = photoInput.files[0];
-    if (!file || getFieldError(photoInput)) return;   // forms.js shows the error (wrong type, too big)
-    photoUrl = URL.createObjectURL(file);
-    previewImg.src = photoUrl;
-    preview.hidden = false;
-  });
-
-  document.getElementById('postPhotoRemove').addEventListener('click', () => {
-    photoInput.value = '';
-    showFieldError(photoInput, '');
-    clearPhoto();
-    photoInput.focus();
+  /* Photo preview under the field before it is sent (forms.js) */
+  const photo = setupPhotoPreview({
+    input: document.getElementById('postPhoto'),
+    preview: document.getElementById('postPhotoPreview'),
+    image: document.getElementById('postPhotoPreviewImg'),
+    removeButton: document.getElementById('postPhotoRemove')
   });
 
   setupValidatedForm(form, async (validForm, event) => {
-    // PHASE 1: no server yet, so stop the real submit. Phase 2: submitPost()
-    // sends the form (and the photo) to api/submit_recipe.php.
+    // Send with fetch instead of leaving the page. FormData(form) holds
+    // every field and the photo; data.js adds the CSRF token.
     event.preventDefault();
-    const f = validForm.elements;
-    const type = f.type.value;
+    const type = validForm.elements.type.value;
+    const button = validForm.querySelector('[type="submit"]');
+    button.disabled = true;
+    status.textContent = 'Sending…';
 
-    const post = await submitPost({
-      image: photoUrl,                                          // null when no photo was chosen
-      image_alt: photoUrl ? `Photo of ${f.title.value.trim()}, shared by ${f.user_name.value.trim()}` : '',
-      type,
-      user_name: f.user_name.value.trim(),
-      user_location: f.user_location.value.trim(),
-      title: f.title.value.trim(),
-      region: f.region.value,
-      body: f.body.value.trim(),
-      servings: type === 'recipe' ? Number(f.servings.value) : undefined,
-      time_minutes: type === 'recipe' && f.time_minutes.value ? Number(f.time_minutes.value) : undefined,
-      topic: type === 'tip' ? f.topic.value : undefined,
-      ingredients: type === 'recipe' ? lines(f.ingredients.value) : undefined,
-      steps: type === 'recipe' ? lines(f.steps.value) : undefined,
-      place: type === 'story' ? f.place.value.trim() : undefined
-    });
+    let result;
+    try {
+      result = await submitPost(new FormData(validForm));   // data.js -> api/submit_recipe.php
+    } catch (error) {
+      button.disabled = false;
+      const field = error.data && error.data.field ? validForm.elements[error.data.field] : null;
+      if (field && field.nodeType) {                         // a field the server refused
+        status.textContent = '';
+        showFieldError(field, error.message);
+        field.focus();
+      } else {
+        status.innerHTML = error.status === 401
+          ? 'Your session has ended. <a href="login.php">Log in again</a> to share your post.'
+          : escapeHtml(error.message);
+      }
+      return;
+    }
 
+    button.disabled = false;
+    const location = validForm.elements.user_location.value;   // saved to the profile, so keep it
     validForm.reset();
-    clearPhoto(true);          // keep the picture: the new post is showing it
-    fillName();
+    validForm.elements.user_location.value = location;
+    photo.clear();
+    clearFormErrors(validForm);
     showFieldsForType();
-    status.innerHTML = `Grazie! Your ${POST_TYPE_LABELS[type].toLowerCase()} is now in the feed.
-      <a href="#post-${post.id}">See your post</a>. (Demo: it stays until you reload the page. Saving posts to the database comes next.)`;
+    status.innerHTML = `${escapeHtml(result.message)} <a href="#post-${result.post_id}">See your ${POST_TYPE_LABELS[type].toLowerCase()}</a>.`;
 
     // Show it: switch the feed to "All", newest first
     feedState.type = 'all';
