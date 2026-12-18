@@ -25,6 +25,8 @@ Both Claudes read this file before starting work and write their result here whe
 
 - - 2026-12-16 — Stage 6c (members add events by pop-up + looping carousel, incl. the events table change): APPROVED
 - 2026-12-16 — Stage 6d (fix the cut-off event pop-up + redesign as in Claude chat's mockup): APPROVED
+- 2026-12-16 — Stage 9a (recipes from MySQL): APPROVED
+- 2026-12-16 — Stage 9b (members add + share recipes, incl. the two database changes): APPROVED
 
 ## Requests for Claude Code
 
@@ -145,6 +147,70 @@ Both Claudes read this file before starting work and write their result here whe
     - choosing "Other…" asks for a location;
     - the seats stepper limits are 1 and 100;
     - the live preview updates.
+- [ ] **Stage 9a — Recipes come from MySQL (no visible change).** Waiting for your OK. New branch `stage9-recipes` from `main`, after `stage6-web-service` is merged.
+  - **Why:** all 19 recipes live only in `assets/js/data.js`. The recipe tables exist but are empty, and so are the lookup tables (courses, difficulty_levels, dietary_preferences, units, ingredients). The Recipe Collection must come from the database.
+  - **Sample data:**
+    - Add to `sql/foodfusion.sql` (`INSERT IGNORE`, safe to run again): all lookup rows, then the 19 recipes with their `recipe_ingredients` (metric and US amounts, units, preparation, note such as "To taste"), `recipe_steps` (with `time_minutes`) and `recipe_dietary_preferences`.
+    - Keep `featured_order` and `map_pick_order` as they are today.
+    - Convert `data.js` with a script, not by hand, and check the counts match.
+  - **Web service:** `GET api/recipes.php` (list: the fields the cards and filters need) and `GET api/recipes.php?id=N` (one recipe with ingredients and steps), in the same JSON shape `data.js` uses now, so the page scripts barely change.
+    - Step text keeps its `{n}` ingredient placeholders, so the servings scaler still updates amounts inside the steps.
+  - **Pages:** `recipes.php`, `recipe.php` and the homepage sections (featured spotlight, region map dishes, Latest recipes) read from the web service; remove the recipe array from `data.js`. An unknown id still shows the "recipe not found" page.
+  - **Check:** every recipe page looks the same as before (servings scaler, Metric/US, cook-along steps and suggested times, filters, counts in the "Il menù" bar). Run the full test suite at the end.
+
+- [ ] **Stage 9b — Members add recipes to the collection and share them to the Community Cookbook.** Waiting for your OK. Same branch, after 9a.
+  - **Database changes** (Claude chat updates the ERD afterwards):
+    - `recipes.created_by_user_id INT UNSIGNED NULL`, FK `users(user_id)` ON DELETE SET NULL. NULL = FoodFusion's own recipes.
+    - `community_posts.recipe_id INT UNSIGNED NULL`, FK `recipes(recipe_id)` ON DELETE CASCADE, plus `UNIQUE (user_id, recipe_id)`. A post with `recipe_id` is a shared collection recipe; a member can share the same recipe only once.
+    - Update `sql/foodfusion.sql` (with safe upgrade lines, like 6c), `docs/foodfusion-erd.sql` and `.dbml`.
+  - **Button:** on `recipes.php`, next to the filters: "Add your recipe".
+    - Members: it opens the pop-up.
+    - Guests: Join us / log in.
+  - **The pop-up form follows the recipe page from top to bottom**, so every field the member fills shows up in the same place on their recipe page. Use the same frame as the event pop-up from 6d (scrolling body, fixed action bar, live preview of the recipe card on desktop). Fields:
+    1. **Photo:** drop zone (same code as events), optional, with the default picture otherwise. Plus "Describe the photo" (for screen readers); if empty, use "Photo of <title>" for `image_alt`.
+    2. **Italian name** (`title`, 3–120) and **English name** (`title_en`, 3–120): the page shows "Arancini" over "Fried stuffed rice balls".
+    3. **Region** (4 chips) and **course** (5 chips: Antipasto, Primo, Secondo, Contorno, Dolce): the "The Islands · Antipasto" line.
+    4. **Short description** (20–300 characters): the paragraph under the title.
+    5. **Total time:** hours + minutes stepper or two small fields, saved as `time_minutes`. Optional "time note" (e.g. "chill 6 hr") saved as `time_note`.
+    6. **Difficulty:** 3 chips, Easy / Medium / Hard.
+    7. **Serves:** stepper 1–12, default 4, saved as `base_servings`.
+    8. **Dietary preferences:** multi-select chips from `dietary_preferences`.
+    9. **Ingredients:** "smart lines", see below.
+    10. **Method:** one step per line, 1–30 steps. A line may end with a time like "(18 min)", which is saved to `recipe_steps.time_minutes` and shows as "Suggested time: 18 min" in the cook-along.
+    11. **"Also share it in the Community Cookbook"** checkbox, with an optional "Say something about it" box (the post's body).
+    - Every rule is checked in the browser and again in PHP; errors go under each field.
+  - **The unique extra (no database change): smart ingredient lines with a live scaling check.**
+    - The member types ingredients naturally, one per line: "400 g spaghetti", "2 eggs, beaten", "1½ cups stock", "Salt to taste".
+    - As they type, each line is shown split into amount / unit / ingredient / preparation, with the converted amount underneath (400 g → 14.1 oz).
+    - A small "Try it: 2 · 4 · 8 servings" toggle shows the list scaled, so the member sees their recipe will work with the servings scaler and the Metric/US switch on the recipe page.
+    - Saved into the existing columns: `ingredients.name` (looked up, or inserted once), `metric_qty`/`metric_unit_id`, `us_qty`/`us_unit_id` (converted on the server with one shared table of factors), `preparation` (text after the comma) and `note` ("to taste", "for frying").
+    - A line the parser can't read is kept as a note-only ingredient. It is never refused, only marked "won't scale".
+  - **Web service:**
+    - `POST api/recipe_create.php`: login + CSRF; everything saved in one transaction (recipe, ingredients, steps, diets, and the community post if ticked); the photo is removed if anything fails; 422 with errors per field.
+    - `POST api/recipe_share.php`: share one of my recipes later; refused if it's not mine or already shared.
+    - `POST api/recipe_delete.php`: only my own recipe; its shared post goes too (CASCADE); the photo file is deleted.
+  - **After saving:**
+    - The member lands on their new recipe page with "Your recipe is in the collection".
+    - The recipe shows in `recipes.php` with a "Your recipe" badge (for its owner), and "added by <first name>" on the card and the recipe page.
+    - The homepage "Latest recipes" shows the newest 4 by `created_at`, with the "New" badge.
+  - **On the member's own recipe page:**
+    - "Share to Community Cookbook" (hidden once shared; it says "Shared, see the post").
+    - "Delete recipe", with an in-page confirm panel, not `confirm()`.
+  - **Community feed:** a shared recipe appears as a post with the member's text and a "Shared recipe" card: photo, title, "region · difficulty · time", and "View recipe →" linking to `recipe.php?id=N`. Likes and comments work as on other posts.
+  - **Tests:**
+    - guest can't add (page + curl 401);
+    - add a full recipe; it appears in the collection, first in Latest recipes and on its own page;
+    - the servings scaler and Metric/US work on the new recipe;
+    - smart lines parse "400 g", "1½ cups", "2 eggs, beaten" and "Salt to taste";
+    - an unreadable line is kept as a note;
+    - a step time shows in the cook-along;
+    - share via the checkbox and via the button later; a second share is refused;
+    - someone else's recipe can't be shared or deleted (403);
+    - delete removes the post and the photo;
+    - forged CSRF refused;
+    - XSS in every text field shows as text;
+    - pop-up reachable at 1366×768 and 375×667.
+  - **Test rule:** run the new tests + the recipe/community tests during work; the full suite once at the end.
 - [ ] **Stage 10 — Submission package. The user does this themselves on submission day.** This is their checklist. Claude Code only helps with a step when asked, and does nothing here before that.
   - **Before starting:** every stage is merged into `main`, and the user has checked the site works. Tag the commit `v1.0-submission`.
   - **Never clean the working project.** Build from a fresh copy of `main` into a separate folder `submission/` (add it to `.gitignore`).
@@ -176,6 +242,7 @@ Both Claudes read this file before starting work and write their result here whe
 - [x] After Stage 6b: review event booking against the brief. Done 2026-12-16 (commit 8a35635), see *Status*. ERD unchanged, because `event_bookings` already exists.
 - [x] Done 2026-12-16, see *Status*. After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
 - [x] Done 2026-12-16, see *Status*. After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
+- [ ] After Stage 9b: update the ERD (`recipes.created_by_user_id` → users, `community_posts.recipe_id` → recipes; 44 relationships) and review.
 - [ ] **Stage 10 (submission day):** check the package against the brief:
   - nothing missing and nothing private;
   - the ERD matches the exported SQL;
@@ -282,3 +349,11 @@ Both Claudes read this file before starting work and write their result here whe
   - **How it was checked:** 8 new tests (T118–T125): reachable at 1366×768, 1280×720 and 375×667; focus and Tab order; drop a photo, plus the file picker opening by click, Enter and Space; Remove photo, wrong type and 3 MB refused at once, community preview still working; "Other…" asks for the place, and the typed place is saved; stepper stops at 1 and 100; live preview matches MySQL's weekday, day and month; layout at 1366, 375 and 320 px. T106/T107 now choose the location with chips. Full run of all 125 tests: 117 pass, 5 failed first and pass after a fix (T118 + the 4 from stage 5), 0 fail, 1 manual (T16). Screenshots at 1366×768 and 375×667 (empty, filled, with errors) looked right. Test accounts, QA events and photos were deleted afterwards.
   - **Also in this commit:** Claude chat's updated `docs/foodfusion-erd.mdj` (it was saved but not committed yet).
   - **For you:** open the pop-up on your own laptop and phone, drag a photo in, try "Other…" and the seats buttons, then add an event. If you're happy, merge `stage6-web-service` into `main` (or ask Claude chat for a last look first).
+- 2026-12-16 — Claude chat: **Stage 6d review (commits `7508144`, `17596cd`): PASS.**
+  - The form is now the `.modal-content`, the fields are in a scrolling `.modal-body` and the buttons are in a `.modal-footer`, so nothing can be cut off again.
+  - Location chips are real radio buttons; the photo input is hidden only visually and the drop zone shows a focus ring (`:focus-within`), so the keyboard works.
+  - The live preview uses `textContent`, so nothing typed can run as HTML.
+  - The full suite (125 tests) ran after the last change, so it also counts as the pre-merge run.
+  - **One fix before merging:** restore the comment block at the top of `api/events.php` (deleted by an editor save, not by Claude Code). It documents the "upcoming = TIMESTAMP(event_date, start_time) >= NOW()" rule the user will show in the report. Comment only, so no tests need to run again.
+  - **Then:** the user merges `stage6-web-service` into `main`.
+

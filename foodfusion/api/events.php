@@ -1,5 +1,18 @@
 <?php
-
+/*
+ * GET api/events.php: the upcoming events for the homepage carousel.
+ *
+ * Answer: { ok, logged_in, events: [ { id, title, title_it, description,
+ *   event_date, start_time, location, image, capacity, seats_left,
+ *   booked_by_me, added_by } ] }   sorted by date and time, soonest first.
+ * added_by is the first name of the member who added the event with the
+ * pop-up (stage 6c), or null for the team's own events. title_it is null
+ * for members' events, and image falls back to the default picture.
+ *
+ * "Upcoming" means the event has not STARTED yet: TIMESTAMP(date, time)
+ * >= NOW(). Comparing only event_date would hide an 18:30 event from the
+ * morning of the same day.
+ */
 require_once __DIR__ . '/../includes/api.php';
 require_method('GET');
 
