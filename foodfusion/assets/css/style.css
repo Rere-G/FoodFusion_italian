@@ -962,7 +962,8 @@ img { max-width: 100%; height: auto; }
   .event-slide .event-poster__day { font-size: 5.5rem; }
   /* Arrows join the dots in a row under the slide */
   .event-stage__controls { align-items: center; justify-content: space-between; gap: 12px; }
-  .event-stage__arrow { position: static; transform: none; }
+  .event-stage__arrow { position: static; flex: none; transform: none; }
+  .event-stage__controls .ff-carousel__dots { flex: 0 1 auto; flex-wrap: wrap; justify-content: center; min-width: 0; }   /* 7 or more events: the dots wrap on small phones */
 }
 
 

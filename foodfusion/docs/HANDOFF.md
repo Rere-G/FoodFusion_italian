@@ -170,7 +170,7 @@ Both Claudes read this file before starting work and write their result here whe
   - **Pages:** `recipes.php`, `recipe.php` and the homepage sections (featured spotlight, region map dishes, Latest recipes) read from the web service; remove the recipe array from `data.js`. An unknown id still shows the "recipe not found" page.
   - **Check:** every recipe page looks the same as before (servings scaler, Metric/US, cook-along steps and suggested times, filters, counts in the "Il menù" bar). Run the full test suite at the end.
 
-- [ ] **Stage 9b — Members add recipes to the collection and share them to the Community Cookbook.** Waiting for your OK. Same branch, after 9a.
+- [x] **Stage 9b — Members add recipes to the collection and share them to the Community Cookbook.** Done 2026-12-20, see *Status*. Same branch, after 9a.
   - **Database changes** (Claude chat updates the ERD afterwards):
     - `recipes.created_by_user_id INT UNSIGNED NULL`, FK `users(user_id)` ON DELETE SET NULL. NULL = FoodFusion's own recipes.
     - `community_posts.recipe_id INT UNSIGNED NULL`, FK `recipes(recipe_id)` ON DELETE CASCADE, plus `UNIQUE (user_id, recipe_id)`. A post with `recipe_id` is a shared collection recipe; a member can share the same recipe only once.
@@ -390,3 +390,19 @@ Both Claudes read this file before starting work and write their result here whe
     - Screenshots of all 19 recipe pages, "recipe not found", `recipes.php`, the homepage and About, taken with the old code and the new code: all 23 are identical pixel for pixel.
     - New tests T126–T129, plus the recipe and community tests (T11–T15, T24, T30–T40, T44, T49–T51, T53, T54, T56–T61, T84–T94): all pass. T128 and T129 first failed because the test script read "Tiramisù" from MySQL in the wrong code page; fixed in the script. The full suite runs once at the end of 9b.
   - **For you:** nothing to do now. When you import `sql/foodfusion.sql` on another computer, phpMyAdmin or the mysql command line both work now.
+- 2026-12-20 — Claude Code: **Stage 9b done** on branch `stage9-recipes` (pushed, not merged into `main`).
+  - **Problem you need to know about:** while I ran the full test suite, two old tests (T104, T116) emptied the `events` table and deleted your own event "Testing_2" and its photo.
+    - The event is back exactly as it was (id 54, 17 June 2027, yours). **The photo file is lost:** I found no copy, so the event points to a missing picture until you add it again.
+    - The tests can't do this any more: T104 and T116 no longer touch the database, the clean-up removes only what the tests made, and each run makes a backup first and compares the real data before and after. Every run since then reported "Real data unchanged".
+  - **Members add a recipe:** "Add your recipe" on `recipes.php` opens a pop-up (`includes/recipe-modal.php`, `assets/js/recipe-form.js`) that reads each typed ingredient and step line and shows it in metric and US units. `api/recipe_create.php` checks and saves it. The same line reader is in PHP (`includes/recipe-lines.php`). No photo: `assets/img/recipe-default.svg`.
+  - **Share and delete:** `api/recipe_share.php` posts a recipe to the Community Cookbook (once per member); `api/recipe_delete.php` lets only the owner delete, with a confirm step on `recipe.php`. Deleting a recipe also removes its shared posts.
+  - **Database change (approved):** `recipes.created_by_user_id` (users, SET NULL) and `community_posts.recipe_id` (recipes, CASCADE, unique per member); 44 relationships. In `sql/foodfusion.sql` (safe to run again), `docs/foodfusion-erd.sql` and `.dbml`.
+  - **Other files:** `api/recipes.php`, `api/posts.php`, `recipes.php`, `recipe.php`, `assets/js/` (`data.js`, `forms.js`, `main.js`, `recipes.js`, `recipe.js`, `recipe-page.js`, `community.js`), `assets/css/style.css` (section 34), `uploads/recipes/`, `.gitignore`.
+  - **Bug found by the full run and fixed:** with 7 events, the homepage carousel's dots and arrows were wider than a 320px phone and cut off the Next arrow. The dots now wrap (`style.css`).
+  - **How it was checked:** 13 new tests (T130–T142) and the recipe and community tests while working. The full suite ran three times, not once: the first run found the problems above, the second failed 10 tests because of the test script (leftover test events, pages read before they had loaded), and the third is clean: 138 pass, 0 fail, T16 needs a real phone. `docs/testing.md` has all 142 tests; T46, T62 and T63 are separate checks from stage 5 and were not run again.
+  - **Found, not fixed:** on the homepage, from 992px (also seen at 1024px), four rows are 12px wider than the screen on the right. The page hides it, so there is no scroll bar. Say if you want it fixed.
+  - **For you:**
+    - Add the "Testing_2" photo again: send me the picture, or add the event again with it.
+    - Log in, add a recipe with a photo, share it, then delete it.
+    - Claude chat: the ERD update and review (request above) can start.
+    - After Stage 9 is merged: delete the MySQL backup copies from 18 December.
