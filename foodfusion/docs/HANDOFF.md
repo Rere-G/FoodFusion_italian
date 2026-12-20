@@ -14,6 +14,18 @@ Both Claudes read this file before starting work and write their result here whe
 7. Testing: during a stage, run only the new tests and the tests for the area you changed. Run the full suite only when the user says "merge" (before merging into main) or asks for it. Write in Status which tests you ran.
 ---
 
+## Plan to the deadline (set 2026-12-18: 25 days, 35 hours of the user's time)
+
+| Week | Dates | Milestones | Hours |
+|---|---|---|---|
+| 1 | 18–24 Dec | Stage 9a + 9b (recipes from MySQL, members add/share recipes); Stage 8 (password reset) | 9 |
+| 2 | 25–31 Dec | Stage 7 (contact form saved); Stage 9c (news, team, resources from MySQL, download log, Save recipe); finishing (demo account, final ERD, full test run, merge) | 8.5 |
+| 3 | 1–7 Jan | **Code freeze 1 Jan** (bug fixes only). Screenshots of every page and the ERD; report first draft (Task 5) | 8.5 |
+| 4 | 8–11 Jan | Report polish + 20-row testing table; submission package (Stage 10); 4 h buffer | 9 |
+
+- Rule: if week 2 runs late, drop Stage 9c first (optional). Stages 8 and 7 are required by the brief's testing table.
+- The user's hours go on approving, trying each stage, and writing the report in their own words. Claude Code builds; Claude chat reviews.
+
 ## Decisions (you)
 
 <!-- Write: APPROVED / REJECTED / CHANGE: ..., with the date. Example:

@@ -1,7 +1,8 @@
 <?php
 $pageTitle   = 'Recipe collection';
 $currentPage = 'recipes';
-$pageScripts = ['assets/js/recipes.js'];
+// recipe.js formats amounts for the live ingredient check in the "Add your recipe" pop-up
+$pageScripts = ['assets/js/recipes.js', 'assets/js/recipe.js', 'assets/js/recipe-form.js'];
 include 'includes/header.php';
 ?>
 
@@ -9,7 +10,7 @@ include 'includes/header.php';
   <?php
   $heroTitle   = 'Recipe collection';
   $heroItalian = 'Il ricettario';
-  $heroLead    = 'Nineteen tested recipes from every corner of Italy. Filter by region, course, diet and difficulty to find tonight\'s dinner.';
+  $heroLead    = 'Tested recipes from every corner of Italy, and our members\' own. Filter by region, course, diet and difficulty to find tonight\'s dinner.';
   $heroTheme   = 'sable';
   $heroArt     = 'recipes';
   $heroCrumbs  = ['Home' => 'index.php', 'Recipes' => null];
@@ -103,6 +104,14 @@ include 'includes/header.php';
         <!-- Results -->
         <div class="col-lg-8 col-xl-9">
           <h2 class="visually-hidden" id="resultsTitle">Recipes</h2>
+          <!-- Members add their own recipe (includes/recipe-modal.php, api/recipe_create.php);
+               guests are asked to join first -->
+          <div class="add-recipe">
+            <p class="add-recipe__text"><span class="add-recipe__it" lang="it">La tua ricetta?</span> Cook a dish we haven't got? Add it to the collection.</p>
+            <button type="button" class="ff-btn ff-btn--primary" id="addRecipeButton" data-bs-toggle="modal" data-bs-target="<?= current_user() ? '#recipeModal' : '#joinModal' ?>">
+              <i class="bi bi-journal-plus" aria-hidden="true"></i> Add your recipe
+            </button>
+          </div>
           <div class="results-bar">
             <p class="results-bar__count" id="resultCount" aria-live="polite">Loading recipes&hellip;</p>
             <div class="ff-field">
@@ -169,5 +178,7 @@ include 'includes/header.php';
     </div>
   </section>
 </main>
+
+<?php if (current_user()) include 'includes/recipe-modal.php'; ?>
 
 <?php include 'includes/footer.php'; ?>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="A bowl of pasta with basil on a blue tiled table">
+  <!-- Default picture for members' recipes added without a photo (api/recipes.php). Drawn for FoodFusion. -->
+  <defs>
+    <pattern id="tiles" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#F0D08C"/>
+      <path d="M50 8 L92 50 L50 92 L8 50 Z" fill="none" stroke="#3A5A72" stroke-width="5" opacity="0.35"/>
+      <circle cx="50" cy="50" r="9" fill="#3A5A72" opacity="0.3"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="url(#tiles)"/>
+  <!-- bowl -->
+  <ellipse cx="600" cy="600" rx="300" ry="40" fill="#1F3546" opacity="0.2"/>
+  <path d="M310,360 L890,360 C880,500 760,590 600,590 C440,590 320,500 310,360 Z" fill="#FFF8EE" stroke="#1F3546" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M340,420 L860,420" stroke="#B23E10" stroke-width="12"/>
+  <!-- pasta with tomato sauce -->
+  <ellipse cx="600" cy="360" rx="290" ry="52" fill="#B23E10" stroke="#1F3546" stroke-width="10"/>
+  <g fill="none" stroke="#F2C84B" stroke-width="9" stroke-linecap="round">
+    <path d="M430,350 C480,320 540,390 600,350 C660,310 720,380 770,345"/>
+    <path d="M470,372 C520,345 580,400 640,368 C690,340 730,380 760,370"/>
+  </g>
+  <!-- basil -->
+  <path d="M600,330 C590,280 630,250 670,262 C668,300 640,330 600,330 Z" fill="#3F7A3A" stroke="#1F3546" stroke-width="5"/>
+  <path d="M600,330 C560,300 540,262 560,240 C592,256 606,296 600,330 Z" fill="#4E8F46" stroke="#1F3546" stroke-width="5"/>
+  <!-- wooden spoon -->
+  <path d="M930,180 L800,330" stroke="#8B5A2B" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="955" cy="152" rx="34" ry="52" transform="rotate(40 955 152)" fill="#A9713B" stroke="#1F3546" stroke-width="6"/>
+</svg>

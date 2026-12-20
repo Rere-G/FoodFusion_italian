@@ -11,6 +11,9 @@
  *   id, title, title_en, region, course, difficulty (slugs), dietary: [slugs],
  *   time_minutes, time_note, base_servings, description, image, cutout_image,
  *   image_alt, featured_order, created_at,
+ *   added_by (the member's first name, null for FoodFusion's own recipes),
+ *   mine (true when the logged-in member added it),
+ *   shared_post_id (the owner's Community Cookbook post for it, or null),
  *   ingredients: [ { name, metric: { qty, unit }, us: { qty, unit }, note } ],
  *   steps: [ { text, time_minutes } ]   (only with ?id=N)
  * Amounts are per serving; the servings scaler multiplies them. An
@@ -20,6 +23,8 @@
  *
  * regions (the cuisines) carry featured_recipe_ids: the three dishes on the
  * homepage map, in map_pick_order.
+ *
+ * A member's recipe added without a photo gets DEFAULT_RECIPE_IMAGE.
  *
  * At most four queries, whatever the number of recipes: the recipes, their
  * dietary preferences, their ingredients and (for one recipe) its steps.
@@ -33,16 +38,22 @@ if (isset($_GET['id'])) {
     if ($oneId === false) json_error('There is no recipe with that number.', 404);
 }
 
+const DEFAULT_RECIPE_IMAGE = 'assets/img/recipe-default.svg';
+$me = current_user()['id'] ?? 0;   // 0 never matches a member
+
 $pdo = db();
 $where = $oneId === null ? '' : 'WHERE r.recipe_id = ?';
 $statement = $pdo->prepare("
     SELECT r.recipe_id, r.title, r.title_en, c.slug AS region, co.slug AS course, d.slug AS difficulty,
            r.time_minutes, r.time_note, r.base_servings, r.description, r.image_path, r.cutout_path,
-           r.image_alt, r.featured_order, r.created_at
+           r.image_alt, r.featured_order, r.created_at, r.created_by_user_id, u.first_name AS added_by,
+           p.post_id AS shared_post_id
     FROM recipes r
     JOIN cuisines c           ON c.cuisine_id = r.cuisine_id
     JOIN courses co           ON co.course_id = r.course_id
     JOIN difficulty_levels d  ON d.difficulty_id = r.difficulty_id
+    LEFT JOIN users u         ON u.user_id = r.created_by_user_id
+    LEFT JOIN community_posts p ON p.recipe_id = r.recipe_id AND p.user_id = r.created_by_user_id
     $where
     ORDER BY r.recipe_id");
 $statement->execute($oneId === null ? [] : [$oneId]);
@@ -61,11 +72,14 @@ foreach ($statement as $row) {
         'time_note'      => $row['time_note'],
         'base_servings'  => (int) $row['base_servings'],
         'description'    => $row['description'],
-        'image'          => $row['image_path'],
+        'image'          => $row['image_path'] ?? DEFAULT_RECIPE_IMAGE,
         'cutout_image'   => $row['cutout_path'],
         'image_alt'      => $row['image_alt'],
         'featured_order' => $row['featured_order'] === null ? null : (int) $row['featured_order'],
         'created_at'     => str_replace(' ', 'T', $row['created_at']),
+        'added_by'       => $row['added_by'],
+        'mine'           => $row['created_by_user_id'] !== null && (int) $row['created_by_user_id'] === $me,
+        'shared_post_id' => $row['shared_post_id'] === null ? null : (int) $row['shared_post_id'],
         'ingredients'    => [],
     ];
 }

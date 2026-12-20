@@ -113,12 +113,23 @@ CREATE TABLE IF NOT EXISTS recipes (
   featured_order TINYINT UNSIGNED NULL UNIQUE,
   map_pick_order TINYINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_by_user_id INT UNSIGNED NULL,
   PRIMARY KEY (recipe_id),
   UNIQUE KEY uq_recipes_1 (cuisine_id, map_pick_order),
   FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id),
   FOREIGN KEY (course_id) REFERENCES courses (course_id),
-  FOREIGN KEY (difficulty_id) REFERENCES difficulty_levels (difficulty_id)
+  FOREIGN KEY (difficulty_id) REFERENCES difficulty_levels (difficulty_id),
+  CONSTRAINT fk_recipes_created_by FOREIGN KEY (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Stage 9b upgrade for a database imported before it: members add recipes.
+-- created_by_user_id is the member who added the recipe; NULL = one of
+-- FoodFusion's own recipes (or the member deleted their account).
+-- IF NOT EXISTS makes these lines do nothing on a new or already upgraded database.
+ALTER TABLE recipes
+  ADD COLUMN IF NOT EXISTS created_by_user_id INT UNSIGNED NULL AFTER created_at;
+ALTER TABLE recipes
+  ADD CONSTRAINT fk_recipes_created_by FOREIGN KEY IF NOT EXISTS (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS ingredients (
   ingredient_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -201,10 +212,23 @@ CREATE TABLE IF NOT EXISTS community_posts (
   image_alt VARCHAR(255) NULL,
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  recipe_id INT UNSIGNED NULL,
   PRIMARY KEY (post_id),
+  UNIQUE KEY uq_community_posts_1 (user_id, recipe_id),
   FOREIGN KEY (user_id) REFERENCES users (user_id),
-  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id)
+  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id),
+  CONSTRAINT fk_community_posts_recipe FOREIGN KEY (recipe_id) REFERENCES recipes (recipe_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Stage 9b upgrade: a post with a recipe_id shares a recipe from the
+-- collection (type 'recipe', no community_recipes row). Deleting the recipe
+-- deletes the post. UNIQUE (user_id, recipe_id): a member shares a recipe
+-- only once (rows with recipe_id NULL never clash: NULLs are not equal).
+ALTER TABLE community_posts
+  ADD COLUMN IF NOT EXISTS recipe_id INT UNSIGNED NULL AFTER created_at,
+  ADD UNIQUE KEY IF NOT EXISTS uq_community_posts_1 (user_id, recipe_id);
+ALTER TABLE community_posts
+  ADD CONSTRAINT fk_community_posts_recipe FOREIGN KEY IF NOT EXISTS (recipe_id) REFERENCES recipes (recipe_id) ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS community_recipes (
   post_id INT UNSIGNED NOT NULL,

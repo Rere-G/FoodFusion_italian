@@ -21,3 +21,6 @@ foodfusion/uploads/community/*
 # Photos members upload with the "Add a cooking event" pop-up (stage 6c)
 foodfusion/uploads/events/*
 !foodfusion/uploads/events/.gitkeep
+# Photos members upload with the "Add your recipe" pop-up (stage 9b)
+foodfusion/uploads/recipes/*
+!foodfusion/uploads/recipes/.gitkeep

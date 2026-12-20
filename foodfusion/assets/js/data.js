@@ -6,6 +6,8 @@
 
    From the database, through the web service (the PHP files in api/):
      recipes and regions                   api/recipes.php
+     members' own recipes                  api/recipe_create.php, api/recipe_share.php,
+                                           api/recipe_delete.php
      community posts, comments and likes   api/posts.php, api/like.php,
                                            api/comment.php, api/submit_recipe.php
      upcoming events and seat bookings     api/events.php, api/event_booking.php,
@@ -172,6 +174,31 @@ async function getRecipe(id) {
     recipeRequests.set(id, request);
   }
   return recipeRequests.get(id);
+}
+
+/* A member adds a recipe (formData from the "Add your recipe" pop-up, with
+   the photo if one was chosen). Returns { recipe_id, url, post_id, message };
+   a 422 error has data.errors, one message per wrong field. */
+async function createRecipe(formData) {
+  const data = await apiPost('api/recipe_create.php', formData);
+  recipeListRequest = null;   // the collection has changed
+  return data;
+}
+
+/* Share one of my recipes in the Community Cookbook. Returns { post_id, message }. */
+async function shareRecipe(recipeId, body = '') {
+  const data = await apiPost('api/recipe_share.php', { recipe_id: recipeId, body });
+  refreshPosts();
+  return data;
+}
+
+/* Delete one of my recipes (and its Community post). Returns { url, message }. */
+async function deleteRecipe(recipeId) {
+  const data = await apiPost('api/recipe_delete.php', { recipe_id: recipeId });
+  recipeListRequest = null;
+  recipeRequests.delete(recipeId);
+  refreshPosts();
+  return data;
 }
 
 
