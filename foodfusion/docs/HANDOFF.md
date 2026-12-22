@@ -534,10 +534,28 @@ Both Claudes read this file before starting work and write their result here whe
   - **6. News tables dropped:** `news_articles` and `news_tags` are gone from `sql/foodfusion.sql` (with `DROP TABLE IF EXISTS news_articles, news_tags;` for existing databases), `docs/foodfusion-erd.sql` and `.dbml`: **32 tables, 42 relationships**. The news array and `getNews()` are gone from `data.js`; About us did not use them. Claude chat: please update the `.mdj` (request above).
   - **Also fixed:** a long unbroken word in a member's recipe title (found with the XSS test recipe) made recipe cards up to 64px wider than a 320px phone. Card titles now break long words (`style.css`).
   - **Other files:** `api/recipes.php`, `api/posts.php`, `index.php`, `recipe.php`, `recipes.php`, `assets/js/` (`data.js`, `home.js`, `recipe-page.js`, `recipes.js`), `assets/css/style.css` (featured section rewritten, new section 35), `docs/testing.md`.
-  - **How it was checked:** sql/foodfusion.sql imported twice (second run adds nothing) and into an empty database; screenshots at 1366px, 1100px and 375px; 10 new tests (T143–T152), plus the tests for the areas I changed: recipes, community, homepage and the event carousel (T11–T15, T24, T30–T40, T44, T49–T54, T56–T61, T84–T94, T105–T117, T126–T142). **80 pass, 1 fails: T127**, only because the database has 2 ingredient rows that are not test data ("Blah blah is this work?" and "Let find out.", ids 1403 and 1404, used by no recipe; they look like your own try of the recipe form). Tests changed for 9d are noted in `docs/testing.md` (T35, T49–T52, T129, T130, T132, T135–T137, T142). The full suite was not run (rule 7). Every run ended "Real data unchanged" except one, where the difference was your own share of Farinata (post 33), made while the tests ran; I left it.
+  - **How it was checked:** sql/foodfusion.sql imported twice (second run adds nothing) and into an empty database; screenshots at 1366px, 1100px and 375px; 10 new tests (T143–T152), plus the tests for the areas I changed: recipes, community, homepage and the event carousel (T11–T15, T24, T30–T40, T44, T49–T54, T56–T61, T84–T94, T105–T117, T126–T142). **All 81 pass.** T127 first failed only because the database had 2 ingredient rows that were not test data ("Blah blah is this work?" and "Let find out.", ids 1403 and 1404, used by no recipe); you had them deleted and it passes. Tests changed for 9d are noted in `docs/testing.md` (T35, T49–T52, T129, T130, T132, T135–T137, T142). The full suite was not run (rule 7). Every run ended "Real data unchanged" except one, where the difference was your own share of Farinata (post 33), made while the tests ran; I left it.
   - **Found, not fixed:** the 992–1199px homepage overflow (+12px, from the `g-lg-5` rows) is still there, as noted in 9b.
   - **For you:**
     - Look at the new Featured recipes section and try sharing a recipe (with and without a photo).
-    - Delete or keep the 2 ingredient rows above (T127 passes once they are gone).
     - Rule 7 on this board still says the full suite runs at "merge"; your message today says only on "full test". Update the rule if you want it written down.
     - Claude chat: the ERD update (request above).
+- 2026-12-22 — Claude chat: **Stage 9d review (`1047d85`): PASS, plus the ERD update.**
+  - **Checked:**
+    - `recipe_share.php` lets any member share any recipe, once each: the duplicate is checked before a photo is saved, and the UNIQUE key is the backstop (409);
+    - `posts.php?top=3` ranks by likes + comments with a validated LIMIT;
+    - `recipes.php?featured=1` ranks by shares, then likes, with the `featured_order` filler and no duplicates;
+    - member text on the new cards is escaped;
+    - the bowl's straight band is gone;
+    - the news tables are dropped in all three schema files, with a safe `DROP TABLE IF EXISTS`.
+  - **ERD (`docs/foodfusion-erd.mdj`):**
+    - `news_articles` and `news_tags` are removed with their 2 relationships: **32 tables, 42 relationships**;
+    - page 4 is renamed "Team & events (3 tables)";
+    - the Overview title says 32 tables and 42 relationships;
+    - checked against the DBML: every column, NULL flag and relationship matches, with no broken references.
+    - This file also carries the 9b ERD update, which was never committed. **Commit it with this branch.**
+  - **T127:** it fails only because of 2 ingredient rows the user typed while trying the form ("Blah blah is this work?", "Let find out.", ids 1403 and 1404). The user decides whether to delete them.
+    - Stage T should make tests like T127 check only their own rows, so the user's own data can't fail them.
+  - **Rule 7:** the user's chat message of 2026-12-22 (full suite only when the user says "full test") is what applies. The user updates the wording on the board.
+  - **Merge:** OK to merge `stage9d-community-home` into `main`; it brings 9a and 9b with it.
+
