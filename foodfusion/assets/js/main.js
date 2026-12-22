@@ -315,11 +315,21 @@ function postcardHtml(post, tilt = '0deg') {
  * so the whole card is clickable, but there is still only ONE link for
  * keyboard and screen-reader users.
  */
+/* Members' recipes (stage 9b): "Added by Giulia" on the card, and a
+   "Your recipe" badge on the photo for the member who added it */
+function addedByHtml(recipe) {
+  if (!recipe.added_by) return '';
+  return `<p class="recipe-by"><i class="bi bi-person" aria-hidden="true"></i> Added by ${escapeHtml(recipe.added_by)}</p>`;
+}
+function yourRecipeBadgeHtml(recipe) {
+  return recipe.mine ? '<span class="your-recipe-badge"><i class="bi bi-star-fill" aria-hidden="true"></i> Your recipe</span>' : '';
+}
+
 function recipeCardHtml(recipe) {
   return `
     <article class="recipe-card">
       ${recipe.image
-        ? `<div class="recipe-card__photo"><img src="${escapeHtml(recipe.image)}" alt="${escapeHtml(recipe.image_alt)}" loading="lazy"></div>`
+        ? `<div class="recipe-card__photo"><img src="${escapeHtml(recipe.image)}" alt="${escapeHtml(recipe.image_alt)}" loading="lazy">${yourRecipeBadgeHtml(recipe)}</div>`
         : `<div class="photo-placeholder recipe-card__photo">Photo: ${escapeHtml(recipe.image_alt)}</div>`}
       <div class="recipe-card__body">
         <p class="recipe-card__region">${regionIcon(recipe.region, 18)} ${REGION_LABELS[recipe.region]} &middot; ${COURSE_LABELS[recipe.course]}</p>
@@ -330,6 +340,7 @@ function recipeCardHtml(recipe) {
           <span><i class="bi bi-bar-chart" aria-hidden="true"></i> ${DIFFICULTY_LABELS[recipe.difficulty]}</span>
         </p>
         ${recipe.dietary.length ? `<p class="recipe-card__tags">${recipe.dietary.map(d => `<span class="tag">${DIETARY_LABELS[d]}</span>`).join('')}</p>` : ''}
+        ${addedByHtml(recipe)}
       </div>
     </article>`;
 }

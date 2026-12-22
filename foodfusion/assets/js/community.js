@@ -103,7 +103,24 @@ function postPhotoHtml(post) {
     </figure>`;
 }
 
+/* A recipe shared from the collection (stage 9b): a small card that links
+   to its page, instead of the ingredients and method of a family recipe */
+function sharedRecipeHtml(recipe) {
+  return `
+    <a class="shared-recipe" href="recipe.php?id=${recipe.id}">
+      <img class="shared-recipe__photo" src="${escapeHtml(recipe.image)}" alt="${escapeHtml(recipe.image_alt)}" loading="lazy">
+      <span class="shared-recipe__body">
+        <span class="shared-recipe__label"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Shared recipe</span>
+        <span class="shared-recipe__title">${escapeHtml(recipe.title)}</span>
+        <span class="shared-recipe__en">${escapeHtml(recipe.title_en)}</span>
+        <span class="shared-recipe__meta">${REGION_LABELS[recipe.region]} &middot; ${DIFFICULTY_LABELS[recipe.difficulty]} &middot; ${escapeHtml(recipeTimeLabel(recipe))}</span>
+        <span class="shared-recipe__cta">View recipe <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+      </span>
+    </a>`;
+}
+
 function recipeDetailsHtml(post) {
+  if (post.shared_recipe) return sharedRecipeHtml(post.shared_recipe);
   if (post.type !== 'recipe') return '';
   return `
     ${post.servings ? `
@@ -130,7 +147,7 @@ function recipeDetailsHtml(post) {
 function postHtml(post, postComments, index) {
   const liked = post.liked_by_me;
   const commentsOpen = feedState.openComments.has(post.id);
-  const kind = POST_KIND[post.type];
+  const kind = post.shared_recipe ? { it: 'Dal ricettario', icon: 'bi-journal-bookmark' } : POST_KIND[post.type];
   const mark = postmark(post.created_at);
   const topic = post.type === 'tip' && TIP_TOPIC_LABELS[post.topic] ? ` &middot; ${TIP_TOPIC_LABELS[post.topic]}` : '';
   // Stories and tips sit at a slight, alternating angle, like paper on a table

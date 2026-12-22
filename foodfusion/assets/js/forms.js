@@ -6,6 +6,8 @@
      data-rule="new-password"   at least 8 characters including a number
      data-match="otherId"       must be the same as another field (confirm password)
      data-error-message="..."   a custom "this field is empty" message
+     input.fieldCheck = fn       a page's own rule (e.g. the recipe pop-up's
+                                ingredient lines): returns a message or ''
    This file turns them into clear messages under each field, linked to
    the field with aria-describedby so screen readers read them out.
 
@@ -98,6 +100,7 @@ function getFieldError(input) {
       return 'That time has already passed today. Choose a later time.';
     }
   }
+  if (typeof input.fieldCheck === 'function') return input.fieldCheck() || '';
   return '';
 }
 

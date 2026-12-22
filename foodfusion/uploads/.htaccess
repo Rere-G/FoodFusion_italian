@@ -1,4 +1,4 @@
-# Uploaded photos (api/submit_recipe.php) are only ever served as images.
+# Uploaded photos (api/submit_recipe.php, event_create.php, recipe_create.php) are only ever served as images.
 # Even if a script were slipped in here, the web server would not run it.
 Options -Indexes
 <FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|html?|svg|js)$">

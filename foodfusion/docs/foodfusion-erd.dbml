@@ -1,4 +1,4 @@
-// FoodFusion database ERD (34 tables, 42 relationships)
+// FoodFusion database ERD (34 tables, 44 relationships)
 // Paste into https://dbdiagram.io to get an editable diagram.
 // Types with a space in them (e.g. "INT UNSIGNED") are written in quotes.
 // Sections run in the same order as docs/foodfusion-erd.sql, so every table
@@ -178,6 +178,7 @@ Table recipes [headercolor: #B23E10] {
   featured_order "TINYINT UNSIGNED" [null, unique, note: 'Homepage Featured recipes: 1 = Recipe of the week; NULL = not featured']
   map_pick_order "TINYINT UNSIGNED" [null, note: 'Order among the 3 dishes shown for its cuisine on the homepage map; NULL = not shown']
   created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`, note: 'Newest first in "Latest recipes"']
+  created_by_user_id "INT UNSIGNED" [null, note: 'Member who added the recipe with the pop-up; NULL for FoodFusion\'s own recipes']
 
   indexes {
     (cuisine_id, map_pick_order) [unique, note: 'One recipe per map slot in each cuisine']
@@ -266,6 +267,11 @@ Table community_posts [headercolor: #3A5A72, note: 'Shared part of every Communi
   image_alt "VARCHAR(255)" [null, note: 'Set whenever image_path is set; the post title if the member gives no description']
   is_featured BOOLEAN [not null, default: false, note: 'Chosen by an admin']
   created_at DATETIME [not null, default: `CURRENT_TIMESTAMP`]
+  recipe_id "INT UNSIGNED" [null, note: 'Set when the post shares a recipe from the collection (no community_recipes row then)']
+
+  indexes {
+    (user_id, recipe_id) [unique, note: 'A member shares the same collection recipe only once']
+  }
 }
 
 Table community_recipes [headercolor: #3A5A72, note: 'Recipe posts: a family recipe shared by a member'] {
@@ -449,7 +455,7 @@ Table feedback [headercolor: #8A8A8A, note: 'Feedback about the site: the star r
 Ref: password_resets.user_id > users.user_id [delete: cascade]
 Ref: login_attempts.user_id > users.user_id [delete: set null]
 
-// 2. Recipes (12)
+// 2. Recipes (13)
 Ref: recipes.cuisine_id > cuisines.cuisine_id
 Ref: recipes.course_id > courses.course_id
 Ref: recipes.difficulty_id > difficulty_levels.difficulty_id
@@ -462,10 +468,12 @@ Ref: recipe_dietary_preferences.recipe_id > recipes.recipe_id [delete: cascade]
 Ref: recipe_dietary_preferences.dietary_id > dietary_preferences.dietary_id
 Ref: saved_recipes.user_id > users.user_id [delete: cascade]
 Ref: saved_recipes.recipe_id > recipes.recipe_id [delete: cascade]
+Ref: recipes.created_by_user_id > users.user_id [delete: set null]
 
-// 3. Community Cookbook (11)
+// 3. Community Cookbook (12)
 Ref: community_posts.user_id > users.user_id
 Ref: community_posts.cuisine_id > cuisines.cuisine_id
+Ref: community_posts.recipe_id > recipes.recipe_id [delete: cascade]
 Ref: community_recipes.post_id - community_posts.post_id [delete: cascade]
 Ref: community_recipe_ingredients.post_id > community_recipes.post_id [delete: cascade]
 Ref: community_recipe_steps.post_id > community_recipes.post_id [delete: cascade]

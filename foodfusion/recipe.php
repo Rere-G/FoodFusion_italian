@@ -13,7 +13,7 @@ include 'includes/header.php';
 
 <main id="main" data-recipe-id="<?= $recipeId ?>">
 
-  <!-- recipe-page.js fills this header from data.js -->
+  <!-- recipe-page.js fills this header from api/recipes.php?id=N (through data.js) -->
   <section class="recipe-hero" aria-labelledby="recipeTitle">
     <div class="container-xl recipe-hero__grid">
       <div>
@@ -29,7 +29,11 @@ include 'includes/header.php';
         <p class="ff-italian ff-italian--lg" id="recipeTitleEn"></p>
         <p class="recipe-hero__desc" id="recipeDesc"></p>
         <ul class="meta-chips" id="recipeMeta"></ul>
+        <p class="recipe-by recipe-by--page" id="recipeBy" hidden></p>
         <div class="mt-4" id="recipeShare"></div>
+        <!-- Only for the member who added this recipe (stage 9b): share it to the
+             Community Cookbook, or delete it. Filled by recipe-page.js. -->
+        <div class="owner-panel" id="recipeOwner" hidden></div>
       </div>
       <div>
         <div class="arch-photo photo-placeholder" id="recipePhoto">

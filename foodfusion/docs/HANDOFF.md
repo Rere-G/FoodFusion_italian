@@ -14,6 +14,18 @@ Both Claudes read this file before starting work and write their result here whe
 7. Testing: during a stage, run only the new tests and the tests for the area you changed. Run the full suite only when the user says "merge" (before merging into main) or asks for it. Write in Status which tests you ran.
 ---
 
+## Plan to the deadline (set 2026-12-18: 25 days, 35 hours of the user's time)
+
+| Week | Dates | Milestones | Hours |
+|---|---|---|---|
+| 1 | 18–24 Dec | Stage 9a + 9b (recipes from MySQL, members add/share recipes); Stage 8 (password reset) | 9 |
+| 2 | 25–31 Dec | Stage 7 (contact form saved); Stage 9c (news, team, resources from MySQL, download log, Save recipe); finishing (demo account, final ERD, full test run, merge) | 8.5 |
+| 3 | 1–7 Jan | **Code freeze 1 Jan** (bug fixes only). Screenshots of every page and the ERD; report first draft (Task 5) | 8.5 |
+| 4 | 8–11 Jan | Report polish + 20-row testing table; submission package (Stage 10); 4 h buffer | 9 |
+
+- Rule: if week 2 runs late, drop Stage 9c first (optional). Stages 8 and 7 are required by the brief's testing table.
+- The user's hours go on approving, trying each stage, and writing the report in their own words. Claude Code builds; Claude chat reviews.
+
 ## Decisions (you)
 
 <!-- Write: APPROVED / REJECTED / CHANGE: ..., with the date. Example:
@@ -147,7 +159,7 @@ Both Claudes read this file before starting work and write their result here whe
     - choosing "Other…" asks for a location;
     - the seats stepper limits are 1 and 100;
     - the live preview updates.
-- [ ] **Stage 9a — Recipes come from MySQL (no visible change).** Waiting for your OK. New branch `stage9-recipes` from `main`, after `stage6-web-service` is merged.
+- [x] **Stage 9a — Recipes come from MySQL (no visible change).** Done 2026-12-18 on branch `stage9-recipes`, see *Status*.
   - **Why:** all 19 recipes live only in `assets/js/data.js`. The recipe tables exist but are empty, and so are the lookup tables (courses, difficulty_levels, dietary_preferences, units, ingredients). The Recipe Collection must come from the database.
   - **Sample data:**
     - Add to `sql/foodfusion.sql` (`INSERT IGNORE`, safe to run again): all lookup rows, then the 19 recipes with their `recipe_ingredients` (metric and US amounts, units, preparation, note such as "To taste"), `recipe_steps` (with `time_minutes`) and `recipe_dietary_preferences`.
@@ -158,7 +170,7 @@ Both Claudes read this file before starting work and write their result here whe
   - **Pages:** `recipes.php`, `recipe.php` and the homepage sections (featured spotlight, region map dishes, Latest recipes) read from the web service; remove the recipe array from `data.js`. An unknown id still shows the "recipe not found" page.
   - **Check:** every recipe page looks the same as before (servings scaler, Metric/US, cook-along steps and suggested times, filters, counts in the "Il menù" bar). Run the full test suite at the end.
 
-- [ ] **Stage 9b — Members add recipes to the collection and share them to the Community Cookbook.** Waiting for your OK. Same branch, after 9a.
+- [x] **Stage 9b — Members add recipes to the collection and share them to the Community Cookbook.** Done 2026-12-20, see *Status*. Same branch, after 9a.
   - **Database changes** (Claude chat updates the ERD afterwards):
     - `recipes.created_by_user_id INT UNSIGNED NULL`, FK `users(user_id)` ON DELETE SET NULL. NULL = FoodFusion's own recipes.
     - `community_posts.recipe_id INT UNSIGNED NULL`, FK `recipes(recipe_id)` ON DELETE CASCADE, plus `UNIQUE (user_id, recipe_id)`. A post with `recipe_id` is a shared collection recipe; a member can share the same recipe only once.
@@ -356,4 +368,41 @@ Both Claudes read this file before starting work and write their result here whe
   - The full suite (125 tests) ran after the last change, so it also counts as the pre-merge run.
   - **One fix before merging:** restore the comment block at the top of `api/events.php` (deleted by an editor save, not by Claude Code). It documents the "upcoming = TIMESTAMP(event_date, start_time) >= NOW()" rule the user will show in the report. Comment only, so no tests need to run again.
   - **Then:** the user merges `stage6-web-service` into `main`.
+- 2026-12-18 — Claude chat: **MySQL repaired after it crashed on start (XAMPP).**
+  - **Cause:** Windows returned bad codes to InnoDB's native async I/O (`'aio write' returned OS error 206` on `ib_logfile0`, then `'read' returned OS error 403`). The crash also damaged MySQL's own system tables (`data\mysql\db.MAI`), so a later start hung and dropped every connection.
+  - **Fix:**
+    1. New redo log files; the old ones are kept as `ib_logfile*.old`.
+    2. `data\mysql` replaced with XAMPP's `backup\mysql`; the damaged copy is kept as `data\mysql_broken`, and the loose files from a mis-copy are in `data\_repair_2026-12-18`. Accounts are back to root with no password.
+    3. `innodb_use_native_aio=0` added to `C:\xampp\mysql\bin\my.ini`; the original is kept as `my.ini.bak-2026-12-18`.
+  - **Result:** MySQL has run cleanly since 14:34 with no new crash dump.
+  - **For Claude Code:** check the foodfusion database (tables, foreign keys, sample rows, CHECK TABLE) and re-import `sql/foodfusion.sql` if anything is missing, before Stage 9a.
+  - **For the user:** stop MySQL in XAMPP before shutting down the PC. Delete the backup copies and `.old` files after Stage 9 is merged.
 
+- 2026-12-18 — Claude Code: **Stage 9a done** on branch `stage9-recipes` (not merged into `main`).
+  - **Before starting:** you chose to have me merge `stage6-web-service` into `main` first (merge `a46dbcd`, pushed). The restored `api/events.php` comment went in just before it (`d5d57c2`).
+  - **Database after the MySQL crash:** the first CHECK TABLE crashed the server again (crash dump at 14:32, before Claude chat's `innodb_use_native_aio=0` fix had taken effect). With your OK I rebuilt the `foodfusion` database from `sql/foodfusion.sql`, keeping your account (still id 2), your event "Testing_2" (54) and your login-history row; nothing else in it was yours. Result: 34 tables, 42 foreign keys, 9 users, 6 sample events + yours, 9 posts, CHECK TABLE OK on all 34. Only the `foodfusion` database was touched.
+  - **Encoding bug found and fixed:** importing `sql/foodfusion.sql` with the mysql command line read it in the Windows code page, so "ragù", "175°C" and curly apostrophes were stored garbled. `sql/foodfusion.sql` now starts with `SET NAMES utf8mb4;`, and the database was re-imported with UTF-8. phpMyAdmin imports were never affected.
+  - **Sample data (`sql/foodfusion.sql`, new section "SAMPLE DATA (stage 9a)"):** made by a Node script from `assets/js/data.js`, not by hand. It fills the lookup tables (5 courses, 3 difficulty levels, 3 dietary preferences, 7 units, 87 ingredients) and the 19 recipes (ids 1–19, so `recipe.php?id=N` addresses stay) with 135 recipe ingredients (amounts per serving, metric and US units, preparation such as "halved" stored apart from the name, notes such as "To taste"), 95 steps (with `time_minutes` and the `{n}` placeholders) and 19 dietary links. `featured_order` and `map_pick_order` are as before. `created_at` goes up with the id, so Latest recipes shows the same four. `INSERT IGNORE`: running the file twice adds nothing. No table or column changed, so the ERD needs no update.
+  - **Web service:** new `api/recipes.php`. `GET` gives the 19 recipes (with ingredients, without steps) and the 4 regions with their map dishes; `GET ?id=N` gives one recipe with its steps; an unknown or wrong id gives a 404 JSON error, and `recipe.php` still shows "recipe not found". Same field names as `data.js` used, at most four queries, prepared statements.
+  - **Pages:** `assets/js/data.js` lost the recipe array, the featured list and the regions; `getRecipes()`, `getRecipe()`, `getRegions()` and `getFeaturedRecipes()` now call the web service (one request per page, kept). `assets/js/home.js` sorts Latest recipes by `created_at`. Comments in `index.php` and `recipe.php` updated.
+  - **How it was checked:**
+    - A script compared every field of every recipe from the web service with the recipes in `data.js` before the change: no differences (also the order, the featured three, the map dishes and Latest recipes).
+    - Screenshots of all 19 recipe pages, "recipe not found", `recipes.php`, the homepage and About, taken with the old code and the new code: all 23 are identical pixel for pixel.
+    - New tests T126–T129, plus the recipe and community tests (T11–T15, T24, T30–T40, T44, T49–T51, T53, T54, T56–T61, T84–T94): all pass. T128 and T129 first failed because the test script read "Tiramisù" from MySQL in the wrong code page; fixed in the script. The full suite runs once at the end of 9b.
+  - **For you:** nothing to do now. When you import `sql/foodfusion.sql` on another computer, phpMyAdmin or the mysql command line both work now.
+- 2026-12-20 — Claude Code: **Stage 9b done** on branch `stage9-recipes` (pushed, not merged into `main`).
+  - **Problem you need to know about:** while I ran the full test suite, two old tests (T104, T116) emptied the `events` table and deleted your own event "Testing_2" and its photo.
+    - The event is back exactly as it was (id 54, 17 June 2027, yours). **The photo file is lost:** I found no copy, so the event points to a missing picture until you add it again.
+    - The tests can't do this any more: T104 and T116 no longer touch the database, the clean-up removes only what the tests made, and each run makes a backup first and compares the real data before and after. Every run since then reported "Real data unchanged".
+  - **Members add a recipe:** "Add your recipe" on `recipes.php` opens a pop-up (`includes/recipe-modal.php`, `assets/js/recipe-form.js`) that reads each typed ingredient and step line and shows it in metric and US units. `api/recipe_create.php` checks and saves it. The same line reader is in PHP (`includes/recipe-lines.php`). No photo: `assets/img/recipe-default.svg`.
+  - **Share and delete:** `api/recipe_share.php` posts a recipe to the Community Cookbook (once per member); `api/recipe_delete.php` lets only the owner delete, with a confirm step on `recipe.php`. Deleting a recipe also removes its shared posts.
+  - **Database change (approved):** `recipes.created_by_user_id` (users, SET NULL) and `community_posts.recipe_id` (recipes, CASCADE, unique per member); 44 relationships. In `sql/foodfusion.sql` (safe to run again), `docs/foodfusion-erd.sql` and `.dbml`.
+  - **Other files:** `api/recipes.php`, `api/posts.php`, `recipes.php`, `recipe.php`, `assets/js/` (`data.js`, `forms.js`, `main.js`, `recipes.js`, `recipe.js`, `recipe-page.js`, `community.js`), `assets/css/style.css` (section 34), `uploads/recipes/`, `.gitignore`.
+  - **Bug found by the full run and fixed:** with 7 events, the homepage carousel's dots and arrows were wider than a 320px phone and cut off the Next arrow. The dots now wrap (`style.css`).
+  - **How it was checked:** 13 new tests (T130–T142) and the recipe and community tests while working. The full suite ran three times, not once: the first run found the problems above, the second failed 10 tests because of the test script (leftover test events, pages read before they had loaded), and the third is clean: 138 pass, 0 fail, T16 needs a real phone. `docs/testing.md` has all 142 tests; T46, T62 and T63 are separate checks from stage 5 and were not run again.
+  - **Found, not fixed:** on the homepage, from 992px (also seen at 1024px), four rows are 12px wider than the screen on the right. The page hides it, so there is no scroll bar. Say if you want it fixed.
+  - **For you:**
+    - Add the "Testing_2" photo again: send me the picture, or add the event again with it.
+    - Log in, add a recipe with a photo, share it, then delete it.
+    - Claude chat: the ERD update and review (request above) can start.
+    - After Stage 9 is merged: delete the MySQL backup copies from 18 December.

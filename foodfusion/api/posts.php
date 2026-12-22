@@ -8,6 +8,11 @@
  *   liked_by_me, comments: [...], and per type: servings, time_minutes,
  *   ingredients, steps (recipe) | topic (tip) | place (story) } ] }
  *
+ * A recipe post with a recipe_id shares a recipe from the collection
+ * (stage 9b). It has no ingredients or steps of its own; instead it has
+ *   shared_recipe: { id, title, title_en, image, image_alt, region,
+ *                    difficulty, time_minutes, time_note }
+ *
  * Four queries in total, whatever the number of posts: the posts, then
  * all their ingredients, steps and comments, matched up in PHP.
  */
@@ -25,6 +30,8 @@ $sql = "
     SELECT p.post_id, p.type, c.slug AS region, p.title, p.body, p.image_path, p.image_alt,
            p.is_featured, p.created_at, u.first_name, u.location,
            cr.servings, cr.time_minutes, t.topic, s.place,
+           p.recipe_id, r.title AS r_title, r.title_en AS r_title_en, r.image_path AS r_image, r.image_alt AS r_image_alt,
+           rc.slug AS r_region, rd.slug AS r_difficulty, r.time_minutes AS r_time_minutes, r.time_note AS r_time_note,
            (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS likes,
            EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.post_id AND l.user_id = ?) AS liked_by_me
     FROM community_posts p
@@ -33,6 +40,9 @@ $sql = "
     LEFT JOIN community_recipes cr ON cr.post_id = p.post_id
     LEFT JOIN cooking_tips t       ON t.post_id = p.post_id
     LEFT JOIN culinary_stories s   ON s.post_id = p.post_id
+    LEFT JOIN recipes r            ON r.recipe_id = p.recipe_id
+    LEFT JOIN cuisines rc          ON rc.cuisine_id = r.cuisine_id
+    LEFT JOIN difficulty_levels rd ON rd.difficulty_id = r.difficulty_id
     WHERE (? = '' OR p.type = ?)
     ORDER BY p.created_at DESC, p.post_id DESC";
 $statement = db()->prepare($sql);
@@ -56,7 +66,19 @@ foreach ($statement as $row) {
         'liked_by_me'   => (bool) $row['liked_by_me'],
         'comments'      => [],
     ];
-    if ($row['type'] === 'recipe') {
+    if ($row['recipe_id'] !== null) {
+        $post['shared_recipe'] = [
+            'id'           => (int) $row['recipe_id'],
+            'title'        => $row['r_title'],
+            'title_en'     => $row['r_title_en'],
+            'image'        => $row['r_image'] ?? 'assets/img/recipe-default.svg',
+            'image_alt'    => $row['r_image_alt'],
+            'region'       => $row['r_region'],
+            'difficulty'   => $row['r_difficulty'],
+            'time_minutes' => (int) $row['r_time_minutes'],
+            'time_note'    => $row['r_time_note'],
+        ];
+    } elseif ($row['type'] === 'recipe') {
         $post += ['servings' => (int) $row['servings'], 'time_minutes' => $row['time_minutes'] === null ? null : (int) $row['time_minutes'],
                   'ingredients' => [], 'steps' => []];
     } elseif ($row['type'] === 'tip') {

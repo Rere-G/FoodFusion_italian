@@ -1,4 +1,4 @@
--- FoodFusion database (34 tables, 42 relationships), MySQL 8 / MariaDB (XAMPP)
+-- FoodFusion database (34 tables, 44 relationships), MySQL 8 / MariaDB (XAMPP)
 -- Generated from docs/foodfusion-erd.dbml (same sections, same order).
 -- draw.io: Arrange > Insert > Advanced > SQL, paste this file, choose MySQL, Insert.
 -- Tables are listed so that each one only refers to tables created before it.
@@ -90,11 +90,13 @@ CREATE TABLE recipes (
   featured_order TINYINT UNSIGNED NULL UNIQUE,
   map_pick_order TINYINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_by_user_id INT UNSIGNED NULL,
   PRIMARY KEY (recipe_id),
   UNIQUE KEY uq_recipes_1 (cuisine_id, map_pick_order),
   FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id),
   FOREIGN KEY (course_id) REFERENCES courses (course_id),
-  FOREIGN KEY (difficulty_id) REFERENCES difficulty_levels (difficulty_id)
+  FOREIGN KEY (difficulty_id) REFERENCES difficulty_levels (difficulty_id),
+  FOREIGN KEY (created_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE ingredients (
@@ -178,9 +180,12 @@ CREATE TABLE community_posts (
   image_alt VARCHAR(255) NULL,
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  recipe_id INT UNSIGNED NULL,
   PRIMARY KEY (post_id),
+  UNIQUE KEY uq_community_posts_1 (user_id, recipe_id),
   FOREIGN KEY (user_id) REFERENCES users (user_id),
-  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id)
+  FOREIGN KEY (cuisine_id) REFERENCES cuisines (cuisine_id),
+  FOREIGN KEY (recipe_id) REFERENCES recipes (recipe_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE community_recipes (
