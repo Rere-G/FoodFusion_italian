@@ -68,7 +68,10 @@
             <div><dt>Porzioni <span class="visually-hidden">(serves)</span></dt><dd>${recipe.base_servings}</dd></div>
           </dl>
           ${addedByHtml(recipe)}
-          <span class="menu-card__cta" aria-hidden="true">Cuciniamo <i class="bi bi-arrow-right"></i></span>
+          <div class="menu-card__foot">
+            <span class="menu-card__cta" aria-hidden="true">Cuciniamo <i class="bi bi-arrow-right"></i></span>
+            ${shareAreaHtml(recipe, true)}
+          </div>
         </div>
       </article>`;
   }
@@ -248,6 +251,12 @@
     if (!tab) return;
     form.elements.course.value = tab.dataset.course;
     render();
+  });
+
+  // Shared from a card (recipe-share.js): keep it shared when the cards are drawn again
+  document.addEventListener('recipe-shared', event => {
+    const recipe = allRecipes.find(r => r.id === event.detail.recipeId);
+    if (recipe) recipe.shared_post_id = event.detail.postId;
   });
 
   /* ---------- Start ------------------------------------------------------ */

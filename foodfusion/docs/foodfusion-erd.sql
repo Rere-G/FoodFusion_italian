@@ -1,4 +1,4 @@
--- FoodFusion database (34 tables, 44 relationships), MySQL 8 / MariaDB (XAMPP)
+-- FoodFusion database (32 tables, 42 relationships), MySQL 8 / MariaDB (XAMPP)
 -- Generated from docs/foodfusion-erd.dbml (same sections, same order).
 -- draw.io: Arrange > Insert > Advanced > SQL, paste this file, choose MySQL, Insert.
 -- Tables are listed so that each one only refers to tables created before it.
@@ -246,7 +246,9 @@ CREATE TABLE post_likes (
   FOREIGN KEY (post_id) REFERENCES community_posts (post_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- ---------- 4. Team & news (3 tables) ----------
+-- ---------- 4. Team (1 table) ----------
+-- Stage 9d: the editorial news (news_articles, news_tags) was dropped. The
+-- homepage's Culinary trends are now the most engaged Community Cookbook posts.
 
 CREATE TABLE team_members (
   member_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -258,28 +260,6 @@ CREATE TABLE team_members (
   home_town VARCHAR(60) NULL,
   PRIMARY KEY (member_id),
   FOREIGN KEY (favourite_recipe_id) REFERENCES recipes (recipe_id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE news_tags (
-  tag_id TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name VARCHAR(30) NOT NULL UNIQUE,
-  icon VARCHAR(40) NOT NULL,
-  PRIMARY KEY (tag_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE news_articles (
-  news_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  author_member_id INT UNSIGNED NULL,
-  tag_id TINYINT UNSIGNED NOT NULL,
-  title VARCHAR(120) NOT NULL,
-  summary VARCHAR(300) NOT NULL,
-  body TEXT NULL,
-  image_path VARCHAR(255) NULL,
-  image_alt VARCHAR(255) NULL,
-  published_on DATE NOT NULL,
-  PRIMARY KEY (news_id),
-  FOREIGN KEY (author_member_id) REFERENCES team_members (member_id) ON DELETE SET NULL,
-  FOREIGN KEY (tag_id) REFERENCES news_tags (tag_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- 5. Events (2 tables) ----------

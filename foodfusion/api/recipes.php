@@ -2,9 +2,11 @@
 /*
  * GET api/recipes.php        the recipe collection (stage 9a)
  * GET api/recipes.php?id=N   one recipe, with its method steps
+ * GET api/recipes.php?featured=1  the homepage's "Most shared" three (stage 9d)
  *
  * List answer: { ok, recipes: [ ... ], regions: [ ... ] }
  * One recipe:  { ok, recipe: { ... } }, or 404 when there is no such recipe
+ * Featured:    { ok, recipes: [ 3 recipes, in order ] }
  *
  * Each recipe has the same fields assets/js/data.js used before, so the
  * page scripts barely change:
@@ -13,7 +15,9 @@
  *   image_alt, featured_order, created_at,
  *   added_by (the member's first name, null for FoodFusion's own recipes),
  *   mine (true when the logged-in member added it),
- *   shared_post_id (the owner's Community Cookbook post for it, or null),
+ *   shared_post_id (the logged-in member's own Community Cookbook post
+ *                   sharing it, or null; since 9d anyone can share any recipe),
+ *   share_count (how many members have shared it in the Community Cookbook),
  *   ingredients: [ { name, metric: { qty, unit }, us: { qty, unit }, note } ],
  *   steps: [ { text, time_minutes } ]   (only with ?id=N)
  * Amounts are per serving; the servings scaler multiplies them. An
@@ -26,6 +30,12 @@
  *
  * A member's recipe added without a photo gets DEFAULT_RECIPE_IMAGE.
  *
+ * ?featured=1: the 3 recipes shared most in the Community Cookbook, all
+ * time (COUNT of community_posts.recipe_id). A tie goes to more likes on
+ * those shares, then to the newest share. If fewer than 3 recipes have
+ * been shared, the rest come from recipes.featured_order (FoodFusion's own
+ * picks), without repeating one.
+ *
  * At most four queries, whatever the number of recipes: the recipes, their
  * dietary preferences, their ingredients and (for one recipe) its steps.
  */
@@ -33,6 +43,7 @@ require_once __DIR__ . '/../includes/api.php';
 require_method('GET');
 
 $oneId = null;
+$featured = ($_GET['featured'] ?? '') === '1';
 if (isset($_GET['id'])) {
     $oneId = filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($oneId === false) json_error('There is no recipe with that number.', 404);
@@ -42,21 +53,46 @@ const DEFAULT_RECIPE_IMAGE = 'assets/img/recipe-default.svg';
 $me = current_user()['id'] ?? 0;   // 0 never matches a member
 
 $pdo = db();
-$where = $oneId === null ? '' : 'WHERE r.recipe_id = ?';
+
+// The featured three: the most shared first, then FoodFusion's own picks
+$featuredIds = [];
+if ($featured) {
+    $ranked = $pdo->query('
+        SELECT p.recipe_id
+        FROM community_posts p
+        LEFT JOIN post_likes l ON l.post_id = p.post_id
+        WHERE p.recipe_id IS NOT NULL
+        GROUP BY p.recipe_id
+        ORDER BY COUNT(DISTINCT p.post_id) DESC, COUNT(l.post_id) DESC, MAX(p.created_at) DESC, MAX(p.post_id) DESC
+        LIMIT 3');
+    $featuredIds = array_map('intval', $ranked->fetchAll(PDO::FETCH_COLUMN));
+    $fillers = $pdo->query('SELECT recipe_id FROM recipes ORDER BY featured_order IS NULL, featured_order, recipe_id');
+    foreach ($fillers->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        if (count($featuredIds) >= 3) break;
+        if (!in_array((int) $id, $featuredIds, true)) $featuredIds[] = (int) $id;
+    }
+}
+
+if ($featured) {
+    $where = $featuredIds ? 'WHERE r.recipe_id IN (' . implode(',', $featuredIds) . ')' : 'WHERE FALSE';   // whole numbers from the database
+} else {
+    $where = $oneId === null ? '' : 'WHERE r.recipe_id = ?';
+}
 $statement = $pdo->prepare("
     SELECT r.recipe_id, r.title, r.title_en, c.slug AS region, co.slug AS course, d.slug AS difficulty,
            r.time_minutes, r.time_note, r.base_servings, r.description, r.image_path, r.cutout_path,
            r.image_alt, r.featured_order, r.created_at, r.created_by_user_id, u.first_name AS added_by,
-           p.post_id AS shared_post_id
+           p.post_id AS shared_post_id,
+           (SELECT COUNT(*) FROM community_posts s WHERE s.recipe_id = r.recipe_id) AS share_count
     FROM recipes r
     JOIN cuisines c           ON c.cuisine_id = r.cuisine_id
     JOIN courses co           ON co.course_id = r.course_id
     JOIN difficulty_levels d  ON d.difficulty_id = r.difficulty_id
     LEFT JOIN users u         ON u.user_id = r.created_by_user_id
-    LEFT JOIN community_posts p ON p.recipe_id = r.recipe_id AND p.user_id = r.created_by_user_id
+    LEFT JOIN community_posts p ON p.recipe_id = r.recipe_id AND p.user_id = ?
     $where
     ORDER BY r.recipe_id");
-$statement->execute($oneId === null ? [] : [$oneId]);
+$statement->execute($oneId === null ? [$me] : [$me, $oneId]);
 
 $recipes = [];
 foreach ($statement as $row) {
@@ -80,6 +116,7 @@ foreach ($statement as $row) {
         'added_by'       => $row['added_by'],
         'mine'           => $row['created_by_user_id'] !== null && (int) $row['created_by_user_id'] === $me,
         'shared_post_id' => $row['shared_post_id'] === null ? null : (int) $row['shared_post_id'],
+        'share_count'    => (int) $row['share_count'],
         'ingredients'    => [],
     ];
 }
@@ -121,6 +158,11 @@ foreach ($statement as $row) {
         'us'     => ['qty' => $amount($row['us_qty']), 'unit' => $row['us_unit'] ?? ''],
         'note'   => $row['note'],
     ];
+}
+
+if ($featured) {
+    $ordered = array_values(array_filter(array_map(fn($id) => $recipes[$id] ?? null, $featuredIds)));
+    json_out(['ok' => true, 'recipes' => $ordered]);
 }
 
 if ($oneId !== null) {

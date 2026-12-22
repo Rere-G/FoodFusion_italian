@@ -10,23 +10,13 @@
                                            api/recipe_delete.php
      community posts, comments and likes   api/posts.php, api/like.php,
                                            api/comment.php, api/submit_recipe.php
+     homepage "Most shared" and trends     api/recipes.php?featured=1, api/posts.php?top=3
      upcoming events and seat bookings     api/events.php, api/event_booking.php,
                                            api/event_create.php
 
-   Still written here in JavaScript: news, team and resources. Their
+   Still written here in JavaScript: team and resources. Their
    field names are snake_case already, to match the MySQL columns.
    ===================================================================== */
-
-/* ---------- News feed: culinary trends ------------------------------- */
-/* tag and icon (a Bootstrap Icons class) label the card's photo */
-const news = [
-  { id: 1, title: 'Cucina povera is back',       tag: 'Budget',       icon: 'bi-piggy-bank',  summary: 'Stale bread, beans and greens become dinners like ribollita and panzanella.',                 published_on: '2026-10-12', image: 'assets/img/trends/trend-cucina-povera.webp', image_alt: 'A pan of bread and tomato salad' },
-  { id: 2, title: 'Pumpkin season in Mantua',    tag: 'Seasonal',     icon: 'bi-calendar3',   summary: 'Tortelli di zucca are a northern autumn classic. Make the filling a day ahead.',               published_on: '2026-10-06', image: 'assets/img/trends/trend-pumpkin-pasta.webp', image_alt: 'Trays of fresh pumpkin-filled pasta' },
-  { id: 3, title: 'Why the pasta shape matters', tag: 'Technique',    icon: 'bi-lightbulb',   summary: 'Ridged rigatoni hold a chunky ragù; smooth linguine suit olive oil and seafood.',              published_on: '2026-09-29', image: 'assets/img/trends/trend-pasta-shapes.webp', image_alt: 'Five dried pasta shapes in a row' },
-  { id: 4, title: 'Ancient grains in fresh pasta', tag: 'Ingredients', icon: 'bi-basket',     summary: 'Farro and spelt flour give fresh pasta a nutty taste and a lovely rough surface for sauce.',  published_on: '2026-09-22', image: 'assets/img/trends/trend-fresh-pasta.webp', image_alt: 'Rolling out fresh pasta dough by hand' },
-  { id: 5, title: 'Aperitivo at home',           tag: 'Entertaining', icon: 'bi-cup-straw',   summary: 'Olives, focaccia squares and a bowl of crisps: the easiest way to feed friends before dinner.', published_on: '2026-09-15', image: 'assets/img/trends/trend-aperitivo.webp', image_alt: 'Aperitivo drinks with bowls of nuts and snacks' },
-  { id: 6, title: 'Nothing goes to waste',       tag: 'Zero waste',   icon: 'bi-recycle',     summary: 'Parmigiano rinds, herb stalks and onion skins make a rich broth for risotto and soup.',         published_on: '2026-09-08', image: 'assets/img/trends/trend-broth.webp', image_alt: 'A clay pot of vegetable broth' }
-];
 
 /* ---------- The team (About us) ---------------------------------------
    These people are FICTIONAL, written for this student project.
@@ -72,9 +62,8 @@ const resources = [
 
 
 /* =====================================================================
-   Data that is still in this file: news, team and resources
+   Data that is still in this file: team and resources
    ===================================================================== */
-async function getNews()      { return news; }
 async function getTeam()      { return team; }
 async function getResources(category) {
   return resources.filter(r => r.category === category);
@@ -152,11 +141,11 @@ function recipeList() {
 async function getRecipes() { return (await recipeList()).recipes; }
 async function getRegions() { return (await recipeList()).regions; }
 
-/* Homepage "Featured recipes": recipes.featured_order 1, 2, 3 */
+/* Homepage "Most shared" (stage 9d): the 3 recipes shared most in the
+   Community Cookbook, topped up with FoodFusion's own picks
+   (featured_order) when fewer than 3 have been shared. Each has share_count. */
 async function getFeaturedRecipes() {
-  return (await getRecipes())
-    .filter(recipe => recipe.featured_order)
-    .sort((a, b) => a.featured_order - b.featured_order);
+  return (await apiGet('api/recipes.php?featured=1')).recipes;
 }
 
 const recipeRequests = new Map();
@@ -185,10 +174,19 @@ async function createRecipe(formData) {
   return data;
 }
 
-/* Share one of my recipes in the Community Cookbook. Returns { post_id, message }. */
-async function shareRecipe(recipeId, body = '') {
-  const data = await apiPost('api/recipe_share.php', { recipe_id: recipeId, body });
+/* Share any recipe in the Community Cookbook (stage 9d: not only my own),
+   with an optional note and an optional photo of my cook (a File).
+   Returns { post_id, message }. A second share of the same recipe is a
+   409 error with data.post_id; a 422 error has data.errors (body, photo). */
+async function shareRecipe(recipeId, body = '', photo = null) {
+  const fields = new FormData();
+  fields.append('recipe_id', recipeId);
+  fields.append('body', body);
+  if (photo) fields.append('photo', photo);
+  const data = await apiPost('api/recipe_share.php', fields);
   refreshPosts();
+  recipeListRequest = null;     // share counts have changed
+  recipeRequests.delete(Number(recipeId));
   return data;
 }
 
@@ -226,6 +224,14 @@ async function getComments(postId) {
 
 /* Forget the saved copy, so the next getPosts() asks the server again */
 function refreshPosts() { postsRequest = null; }
+
+/* Homepage "Culinary trends" (stage 9d): the posts with the most likes +
+   comments, all time; a tie goes to the newest, and the newest posts fill
+   the list when fewer have any. Asked fresh each time, so a new like or
+   comment shows on the next visit. */
+async function getTopPosts(count = 3) {
+  return (await apiGet(`api/posts.php?top=${count}`)).posts;
+}
 
 /* Like (liked = true) or unlike a post. Returns { post_id, liked, likes }. */
 async function likePost(postId, liked) {

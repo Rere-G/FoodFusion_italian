@@ -2,10 +2,14 @@
 /*
  * GET api/posts.php            every community post, newest first
  * GET api/posts.php?type=story only one type (recipe, tip or story)
+ * GET api/posts.php?top=3      the 3 most engaged posts (stage 9d, homepage
+ *                              "Culinary trends"): likes + comments, all time,
+ *                              a tie goes to the newest; with fewer engaged
+ *                              posts, the newest fill the list. 1 to 12.
  *
  * Answer: { ok, logged_in, posts: [ { id, type, region, title, body, image,
  *   image_alt, featured, created_at, user_name, user_location, likes,
- *   liked_by_me, comments: [...], and per type: servings, time_minutes,
+ *   liked_by_me, comment_count, comments: [...], and per type: servings, time_minutes,
  *   ingredients, steps (recipe) | topic (tip) | place (story) } ] }
  *
  * A recipe post with a recipe_id shares a recipe from the collection
@@ -24,6 +28,12 @@ if ($type !== '' && !in_array($type, ['recipe', 'tip', 'story'], true)) {
     json_error('Unknown post type.', 400);
 }
 
+$top = null;
+if (isset($_GET['top'])) {
+    $top = filter_var($_GET['top'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+    if ($top === false) json_error('top must be a whole number from 1 to 12.', 400);
+}
+
 $me = current_user()['id'] ?? 0;   // 0 never matches a user, so liked_by_me is false for guests
 
 $sql = "
@@ -33,6 +43,7 @@ $sql = "
            p.recipe_id, r.title AS r_title, r.title_en AS r_title_en, r.image_path AS r_image, r.image_alt AS r_image_alt,
            rc.slug AS r_region, rd.slug AS r_difficulty, r.time_minutes AS r_time_minutes, r.time_note AS r_time_note,
            (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS likes,
+           (SELECT COUNT(*) FROM comments k WHERE k.post_id = p.post_id) AS comment_count,
            EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.post_id AND l.user_id = ?) AS liked_by_me
     FROM community_posts p
     JOIN users u    ON u.user_id = p.user_id
@@ -44,7 +55,9 @@ $sql = "
     LEFT JOIN cuisines rc          ON rc.cuisine_id = r.cuisine_id
     LEFT JOIN difficulty_levels rd ON rd.difficulty_id = r.difficulty_id
     WHERE (? = '' OR p.type = ?)
-    ORDER BY p.created_at DESC, p.post_id DESC";
+    " . ($top === null
+        ? 'ORDER BY p.created_at DESC, p.post_id DESC'
+        : "ORDER BY likes + comment_count DESC, p.created_at DESC, p.post_id DESC LIMIT $top");   // $top is a checked whole number
 $statement = db()->prepare($sql);
 $statement->execute([$me, $type, $type]);
 
@@ -64,6 +77,7 @@ foreach ($statement as $row) {
         'user_location' => $row['location'] ?? '',
         'likes'         => (int) $row['likes'],
         'liked_by_me'   => (bool) $row['liked_by_me'],
+        'comment_count' => (int) $row['comment_count'],
         'comments'      => [],
     ];
     if ($row['recipe_id'] !== null) {

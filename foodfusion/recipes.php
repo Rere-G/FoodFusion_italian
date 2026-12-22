@@ -2,7 +2,7 @@
 $pageTitle   = 'Recipe collection';
 $currentPage = 'recipes';
 // recipe.js formats amounts for the live ingredient check in the "Add your recipe" pop-up
-$pageScripts = ['assets/js/recipes.js', 'assets/js/recipe.js', 'assets/js/recipe-form.js'];
+$pageScripts = ['assets/js/recipe-share.js', 'assets/js/recipes.js', 'assets/js/recipe.js', 'assets/js/recipe-form.js'];
 include 'includes/header.php';
 ?>
 
@@ -179,6 +179,6 @@ include 'includes/header.php';
   </section>
 </main>
 
-<?php if (current_user()) include 'includes/recipe-modal.php'; ?>
+<?php if (current_user()) { include 'includes/recipe-modal.php'; include 'includes/share-modal.php'; } ?>
 
 <?php include 'includes/footer.php'; ?>

@@ -1,4 +1,4 @@
-// FoodFusion database ERD (34 tables, 44 relationships)
+// FoodFusion database ERD (32 tables, 42 relationships)
 // Paste into https://dbdiagram.io to get an editable diagram.
 // Types with a space in them (e.g. "INT UNSIGNED") are written in quotes.
 // Sections run in the same order as docs/foodfusion-erd.sql, so every table
@@ -7,7 +7,7 @@
 // Design rules
 // - Every table has a primary key; every link is a foreign key with a delete rule.
 // - Categories the brief names (cuisine type, dietary preference, cooking
-//   difficulty) and lists the site shows with labels (courses, units, news tags)
+//   difficulty) and lists the site shows with labels (courses, units)
 //   are lookup TABLES. Small fixed sets with no extra data (post type, tip topic,
 //   resource kind ...) are ENUMs.
 // - Counts the site shows (likes, downloads, seats taken) are COUNT(*), never
@@ -23,7 +23,7 @@
 //   only one side live in that side's table (ingredients.name, not
 //   recipe_ingredients.name).
 // - 3NF: no column depends on another non-key column. Labels and icons of a
-//   category live in its lookup table (news_tags.icon, cuisines.name_it),
+//   category live in its lookup table (cuisines.name_it, courses.name_en),
 //   member names and towns live only in users, and values that can be worked
 //   out (the file type from the file name, counts) are not stored.
 //
@@ -32,7 +32,6 @@
 //   recipes.course_id / difficulty_id -> course / difficulty (their slugs)
 //   units.code via metric_unit_id / us_unit_id -> metric.unit / us.unit ("" when NULL)
 //   ingredients.name + ", " + recipe_ingredients.preparation -> ingredient name
-//   news_tags.name / news_tags.icon -> tag / icon
 //   resource_videos.duration_seconds -> duration ("4:24")
 //   resource_files.file_path extension -> file_type ("PDF")
 //   users.first_name / users.location -> user_name / user_location on posts
@@ -328,7 +327,9 @@ Table post_likes [headercolor: #3A5A72, note: 'Junction table: many-to-many betw
   }
 }
 
-// ---------- 4. Team & news (3 tables) ----------
+// ---------- 4. Team (1 table) ----------
+// Stage 9d: the editorial news (news_articles, news_tags) was dropped. The
+// homepage's Culinary trends are now the most engaged Community Cookbook posts.
 Table team_members [headercolor: #F0D08C, note: 'The people on the About us page'] {
   member_id "INT UNSIGNED" [pk, increment]
   favourite_recipe_id "INT UNSIGNED" [null]
@@ -337,24 +338,6 @@ Table team_members [headercolor: #F0D08C, note: 'The people on the About us page
   role_it "VARCHAR(80)" [not null, note: 'Italian job titles change with the person (Fondatrice, Fotografo), so this is not a copy of role']
   bio TEXT [null]
   home_town "VARCHAR(60)" [null]
-}
-
-Table news_tags [headercolor: #F0D08C, note: 'Labels on the Culinary trends cards. The icon belongs to the tag, not the article (3NF).'] {
-  tag_id "TINYINT UNSIGNED" [pk, increment]
-  name "VARCHAR(30)" [not null, unique, note: 'e.g. "Seasonal", "Zero waste"']
-  icon "VARCHAR(40)" [not null, note: 'Bootstrap Icons class, e.g. "bi-calendar3"']
-}
-
-Table news_articles [headercolor: #F0D08C, note: 'Culinary trends carousel on the homepage'] {
-  news_id "INT UNSIGNED" [pk, increment]
-  author_member_id "INT UNSIGNED" [null, note: 'Team member who wrote it']
-  tag_id "TINYINT UNSIGNED" [not null]
-  title "VARCHAR(120)" [not null]
-  summary "VARCHAR(300)" [not null]
-  body TEXT [null]
-  image_path "VARCHAR(255)" [null]
-  image_alt "VARCHAR(255)" [null, note: 'Set whenever image_path is set']
-  published_on DATE [not null]
 }
 
 // ---------- 5. Events (2 tables) ----------
@@ -447,7 +430,7 @@ Table feedback [headercolor: #8A8A8A, note: 'Feedback about the site: the star r
   rating "TINYINT UNSIGNED" [not null, note: '1 to 5 stars. CHECK (rating BETWEEN 1 AND 5)']
 }
 
-// ---------- Relationships (41) ----------
+// ---------- Relationships (42) ----------
 // ">" means many-to-one: the left side is the "many" side with the foreign key.
 // "-" means one-to-one.
 
@@ -484,12 +467,10 @@ Ref: comments.user_id > users.user_id
 Ref: post_likes.user_id > users.user_id [delete: cascade]
 Ref: post_likes.post_id > community_posts.post_id [delete: cascade]
 
-// 4. Team & news (3)
+// 4. Team (1)
 Ref: team_members.favourite_recipe_id > recipes.recipe_id [delete: set null]
-Ref: news_articles.author_member_id > team_members.member_id [delete: set null]
-Ref: news_articles.tag_id > news_tags.tag_id
 
-// 5. Events (4)
+// 5. Events (5)
 Ref: events.host_member_id > team_members.member_id [delete: set null]
 Ref: events.cuisine_id > cuisines.cuisine_id [delete: set null]
 Ref: events.created_by_user_id > users.user_id [delete: set null]

@@ -1,4 +1,4 @@
--- FoodFusion database: install script (34 tables, 42 relationships)
+-- FoodFusion database: install script (32 tables, 42 relationships)
 --
 -- How to run it (XAMPP, with MySQL started in the Control Panel):
 --   phpMyAdmin > Import > choose this file > Import
@@ -8,8 +8,9 @@
 -- order, so each table only refers to tables created before it.
 -- CREATE TABLE IF NOT EXISTS makes the script safe to run again: tables that
 -- already exist, and the member accounts in them, are left alone.
--- The SAMPLE DATA section at the end adds the regions, fictional sample
--- members, community posts and upcoming events (INSERT IGNORE, so it is
+-- The SAMPLE DATA sections at the end add the regions, fictional sample
+-- members, community posts, upcoming events, the recipe collection and
+-- (stage 9d) shared recipes and trend posts (INSERT IGNORE, so they are
 -- also safe to run again).
 --
 -- Task 2 (secure registration and login) uses section 1:
@@ -288,7 +289,7 @@ CREATE TABLE IF NOT EXISTS post_likes (
   FOREIGN KEY (post_id) REFERENCES community_posts (post_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- ---------- 4. Team & news (3 tables) ----------
+-- ---------- 4. Team (1 table) ----------
 
 CREATE TABLE IF NOT EXISTS team_members (
   member_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -302,27 +303,11 @@ CREATE TABLE IF NOT EXISTS team_members (
   FOREIGN KEY (favourite_recipe_id) REFERENCES recipes (recipe_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS news_tags (
-  tag_id TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name VARCHAR(30) NOT NULL UNIQUE,
-  icon VARCHAR(40) NOT NULL,
-  PRIMARY KEY (tag_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE IF NOT EXISTS news_articles (
-  news_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  author_member_id INT UNSIGNED NULL,
-  tag_id TINYINT UNSIGNED NOT NULL,
-  title VARCHAR(120) NOT NULL,
-  summary VARCHAR(300) NOT NULL,
-  body TEXT NULL,
-  image_path VARCHAR(255) NULL,
-  image_alt VARCHAR(255) NULL,
-  published_on DATE NOT NULL,
-  PRIMARY KEY (news_id),
-  FOREIGN KEY (author_member_id) REFERENCES team_members (member_id) ON DELETE SET NULL,
-  FOREIGN KEY (tag_id) REFERENCES news_tags (tag_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Stage 9d upgrade for a database imported before it: the editorial news is
+-- gone (the homepage's Culinary trends are now the most engaged Community
+-- Cookbook posts). news_articles first, because it refers to news_tags.
+-- IF EXISTS makes this line do nothing on a new or already upgraded database.
+DROP TABLE IF EXISTS news_articles, news_tags;
 
 -- ---------- 5. Events (2 tables) ----------
 
@@ -1076,3 +1061,115 @@ INSERT IGNORE INTO recipe_steps (recipe_id, step_number, instruction, time_minut
   (19, 5, 'Fill the shells just before serving, so they stay crisp.', NULL);
 INSERT IGNORE INTO recipe_dietary_preferences (recipe_id, dietary_id) VALUES
   (19, (SELECT dietary_id FROM dietary_preferences WHERE slug = 'vegetarian'));
+
+-- =====================================================================
+-- SAMPLE DATA (stage 9d): a community-driven homepage.
+-- The homepage's "Most shared" spotlight ranks recipes by how often they
+-- are shared in the Community Cookbook, and "Culinary trends" shows the
+-- posts with the most likes + comments. These rows make both rankings
+-- visible on a fresh import:
+--   shares (posts 10-15): Pizza Margherita 3x, Cacio e pepe 2x, Arancini 1x;
+--   trend posts (16-21): the six topics of the old editorial trends, now
+--   written by the sample members, with 10, 8, 7, 4, 3 and 2 likes + comments.
+-- INSERT IGNORE with fixed post ids and members found by email: running
+-- the script again adds nothing. The comments and likes are only added to
+-- these posts while they still belong to a sample member.
+-- =====================================================================
+
+-- ---------- Recipes shared from the collection --------------------------
+-- A shared recipe is a 'recipe' post with recipe_id set and no
+-- community_recipes row (stage 9b); its cuisine is the recipe's.
+INSERT IGNORE INTO community_posts (post_id, user_id, cuisine_id, type, title, body, image_path, image_alt, is_featured, created_at, recipe_id) VALUES
+  (10, (SELECT user_id FROM users WHERE email = 'giulia@example.com'),    3, 'recipe', 'Pizza Margherita', 'The 24-hour dough is worth the wait. My oven only reaches 250°C, so I bake it on an upturned tray, heated for half an hour.', NULL, NULL, FALSE, '2026-11-02 19:10:00', 12),
+  (11, (SELECT user_id FROM users WHERE email = 'marco@example.com'),     3, 'recipe', 'Pizza Margherita', 'As a Neapolitan I am fussy about pizza, and this one passes. Tear the mozzarella and let it drain first.', NULL, NULL, FALSE, '2026-11-06 20:30:00', 12),
+  (12, (SELECT user_id FROM users WHERE email = 'tom@example.com'),       3, 'recipe', 'Pizza Margherita', 'First pizza I have ever made from scratch. The kids want it every Friday now.', NULL, NULL, FALSE, '2026-11-09 18:45:00', 12),
+  (13, (SELECT user_id FROM users WHERE email = 'luca@example.com'),      2, 'recipe', 'Cacio e pepe', 'Three ingredients and no cream. Keep the pan off the heat when the cheese goes in and it never turns lumpy.', NULL, NULL, FALSE, '2026-11-04 13:05:00', 6),
+  (14, (SELECT user_id FROM users WHERE email = 'aisha@example.com'),     2, 'recipe', 'Cacio e pepe', 'My go-to dinner after a long day. Grate the Pecorino as fine as you can.', NULL, NULL, FALSE, '2026-11-08 21:15:00', 6),
+  (15, (SELECT user_id FROM users WHERE email = 'francesca@example.com'), 4, 'recipe', 'Arancini', 'In Palermo we call them arancine, and they are round. Make the risotto the day before so it holds its shape.', NULL, NULL, FALSE, '2026-11-05 11:40:00', 3);
+
+-- ---------- The old trend topics, as members' posts ---------------------
+-- They use the photos the editorial trends had (assets/img/trends/).
+INSERT IGNORE INTO community_posts (post_id, user_id, cuisine_id, type, title, body, image_path, image_alt, is_featured, created_at) VALUES
+  (16, (SELECT user_id FROM users WHERE email = 'aisha@example.com'),     2, 'story',  'Cucina povera is back',
+      'In Florence my landlady never threw bread away. Stale loaves became ribollita in winter and panzanella in summer. Now I cook the same way in Leeds: it costs very little and tastes like a holiday.',
+      'assets/img/trends/trend-cucina-povera.webp', 'A pan of bread and tomato salad', FALSE, '2026-10-12 18:20:00'),
+  (17, (SELECT user_id FROM users WHERE email = 'elena@example.com'),     1, 'recipe', 'Pumpkin season in Mantua',
+      'Tortelli di zucca are a northern autumn classic: pumpkin, amaretti and mostarda wrapped in fresh pasta. Make the filling a day ahead so it firms up.',
+      'assets/img/trends/trend-pumpkin-pasta.webp', 'Trays of fresh pumpkin-filled pasta', FALSE, '2026-10-06 16:30:00'),
+  (18, (SELECT user_id FROM users WHERE email = 'paolo@example.com'),     1, 'tip',    'Why the pasta shape matters',
+      'Ridged rigatoni hold a chunky ragù; smooth linguine suit olive oil and seafood. Match a thick sauce with a short, hollow shape and a light sauce with a long, thin one.',
+      'assets/img/trends/trend-pasta-shapes.webp', 'Five dried pasta shapes in a row', FALSE, '2026-09-29 12:15:00'),
+  (19, (SELECT user_id FROM users WHERE email = 'tom@example.com'),       2, 'tip',    'Ancient grains in fresh pasta',
+      'Swap a third of the flour for farro or spelt. The pasta tastes nutty and has a lovely rough surface that holds the sauce.',
+      'assets/img/trends/trend-fresh-pasta.webp', 'Rolling out fresh pasta dough by hand', FALSE, '2026-09-22 10:05:00'),
+  (20, (SELECT user_id FROM users WHERE email = 'luca@example.com'),      1, 'story',  'Aperitivo at home',
+      'In Turin the evening starts at seven with a small glass and something salty. At home I keep it simple: olives, squares of focaccia and a bowl of crisps, and friends arrive hungry for dinner.',
+      'assets/img/trends/trend-aperitivo.webp', 'Aperitivo drinks with bowls of nuts and snacks', FALSE, '2026-09-15 19:00:00'),
+  (21, (SELECT user_id FROM users WHERE email = 'marco@example.com'),     3, 'tip',    'Nothing goes to waste',
+      'Keep Parmigiano rinds, herb stalks and onion skins in a bag in the freezer. Simmer them for an hour and you have a rich broth for risotto and soup.',
+      'assets/img/trends/trend-broth.webp', 'A clay pot of vegetable broth', FALSE, '2026-09-08 09:30:00');
+
+INSERT IGNORE INTO culinary_stories (post_id, place) VALUES
+  (16, 'Florence'), (20, 'Turin');
+
+INSERT IGNORE INTO cooking_tips (post_id, topic) VALUES
+  (18, 'technique'), (19, 'ingredients'), (21, 'zero_waste');
+
+INSERT IGNORE INTO community_recipes (post_id, servings, time_minutes) VALUES
+  (17, 4, 90);
+
+INSERT IGNORE INTO community_recipe_ingredients (post_id, line_number, ingredient_text) VALUES
+  (17, 1, '400 g fresh egg pasta sheets'), (17, 2, '600 g pumpkin, roasted and mashed'),
+  (17, 3, '60 g amaretti biscuits, crushed'), (17, 4, '60 g Parmigiano, grated'),
+  (17, 5, '2 tbsp mostarda, finely chopped'), (17, 6, 'Nutmeg, salt'),
+  (17, 7, '80 g butter and a few sage leaves');
+
+INSERT IGNORE INTO community_recipe_steps (post_id, step_number, instruction) VALUES
+  (17, 1, 'Mix the pumpkin, amaretti, Parmigiano, mostarda and a pinch of nutmeg. Season and chill overnight.'),
+  (17, 2, 'Cut the pasta into squares, put a spoonful of filling on each and fold into triangles.'),
+  (17, 3, 'Cook in salted water for 3 to 4 minutes, until they float.'),
+  (17, 4, 'Serve with butter melted with sage and more Parmigiano.');
+
+-- ---------- Comments and likes on the posts above -----------------------
+-- Comments have no fixed id, so NOT EXISTS stops a second copy.
+INSERT INTO comments (post_id, user_id, body, created_at)
+SELECT c.post_id, u.user_id, c.body, c.created_at
+FROM (
+            SELECT 16 AS post_id, 'tom@example.com' AS email, 'Made ribollita with the end of a loaf this weekend. Never buying croutons again.' AS body, '2026-10-12 21:05:00' AS created_at
+  UNION ALL SELECT 16, 'giulia@example.com',    'My nonna would agree with every word.', '2026-10-13 08:40:00'
+  UNION ALL SELECT 16, 'luca@example.com',      'Pappa al pomodoro is another good one for stale bread.', '2026-10-13 12:10:00'
+  UNION ALL SELECT 16, 'elena@example.com',     'In Trentino we make canederli, bread dumplings, for the same reason.', '2026-10-14 19:25:00'
+  UNION ALL SELECT 17, 'francesca@example.com', 'Where do you find mostarda outside Italy?', '2026-10-06 20:00:00'
+  UNION ALL SELECT 17, 'luca@example.com',      'Italian delis usually have it in jars. Worth looking for.', '2026-10-07 09:15:00'
+  UNION ALL SELECT 17, 'aisha@example.com',     'Made these with butternut squash and they were lovely.', '2026-10-09 18:50:00'
+  UNION ALL SELECT 18, 'marco@example.com',     'And never break spaghetti in half!', '2026-09-29 18:30:00'
+  UNION ALL SELECT 18, 'aisha@example.com',     'This explains why my pesto slid off the penne.', '2026-09-30 13:00:00'
+  UNION ALL SELECT 19, 'giulia@example.com',    'Farro orecchiette are a Puglia favourite too.', '2026-09-23 10:20:00'
+  UNION ALL SELECT 20, 'marco@example.com',     'Taralli are a must with the olives.', '2026-09-16 18:05:00'
+) AS c
+JOIN users u ON u.email = c.email
+JOIN community_posts p ON p.post_id = c.post_id
+JOIN users author ON author.user_id = p.user_id AND author.email LIKE '%@example.com' AND author.password_hash = '!'
+WHERE NOT EXISTS (SELECT 1 FROM comments k WHERE k.post_id = c.post_id AND k.user_id = u.user_id AND k.body = c.body);
+
+INSERT IGNORE INTO post_likes (user_id, post_id)
+SELECT u.user_id, l.post_id
+FROM users u
+JOIN (
+            SELECT 'giulia@example.com' AS email, 16 AS post_id UNION ALL SELECT 'paolo@example.com', 16
+  UNION ALL SELECT 'francesca@example.com', 16 UNION ALL SELECT 'marco@example.com', 16
+  UNION ALL SELECT 'elena@example.com', 16     UNION ALL SELECT 'luca@example.com', 16
+  UNION ALL SELECT 'giulia@example.com', 17    UNION ALL SELECT 'paolo@example.com', 17
+  UNION ALL SELECT 'marco@example.com', 17     UNION ALL SELECT 'aisha@example.com', 17
+  UNION ALL SELECT 'tom@example.com', 17       UNION ALL SELECT 'giulia@example.com', 18
+  UNION ALL SELECT 'francesca@example.com', 18 UNION ALL SELECT 'elena@example.com', 18
+  UNION ALL SELECT 'luca@example.com', 18      UNION ALL SELECT 'tom@example.com', 18
+  UNION ALL SELECT 'elena@example.com', 19     UNION ALL SELECT 'paolo@example.com', 19
+  UNION ALL SELECT 'luca@example.com', 19      UNION ALL SELECT 'tom@example.com', 20
+  UNION ALL SELECT 'aisha@example.com', 20     UNION ALL SELECT 'giulia@example.com', 21
+  UNION ALL SELECT 'francesca@example.com', 21 UNION ALL SELECT 'paolo@example.com', 10
+  UNION ALL SELECT 'elena@example.com', 10     UNION ALL SELECT 'paolo@example.com', 13
+  UNION ALL SELECT 'giulia@example.com', 15
+) AS l ON l.email = u.email
+JOIN community_posts p ON p.post_id = l.post_id
+JOIN users author ON author.user_id = p.user_id AND author.email LIKE '%@example.com' AND author.password_hash = '!';

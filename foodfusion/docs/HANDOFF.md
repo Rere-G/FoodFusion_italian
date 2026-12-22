@@ -39,6 +39,7 @@ Both Claudes read this file before starting work and write their result here whe
 - 2026-12-16 — Stage 6d (fix the cut-off event pop-up + redesign as in Claude chat's mockup): APPROVED
 - 2026-12-16 — Stage 9a (recipes from MySQL): APPROVED
 - 2026-12-16 — Stage 9b (members add + share recipes, incl. the two database changes): APPROVED
+- 2026-12-22 — Stage 9d (community-driven homepage, share any recipe, bowl fix, drop news tables, demo trends): APPROVED
 
 ## Requests for Claude Code
 
@@ -223,6 +224,103 @@ Both Claudes read this file before starting work and write their result here whe
     - XSS in every text field shows as text;
     - pop-up reachable at 1366×768 and 375×667.
   - **Test rule:** run the new tests + the recipe/community tests during work; the full suite once at the end.
+- [x] **Stage 9d — Homepage driven by the Community Cookbook + share any recipe + bowl fix.** Done 2026-12-22 on branch `stage9d-community-home`, see *Status*. (`stage9-recipes` was not merged yet, so it was merged into this branch, not into `main`.)
+  - **1. Bowl illustration fix** (`includes/art/recipes.php`, the Recipe Collection hero):
+    - Delete line 5, `<path d="M84,200 H316" stroke="#93B6CE" .../>`. It is the straight light-blue line drawn across the bowl just under the rim.
+    - Check the other `includes/art/*.php` illustrations for the same kind of stray straight band.
+  - **2. Members can share ANY recipe in the collection** (not only their own):
+    - `api/recipe_share.php`: remove the "only your own recipes" check (403). Keep login + CSRF, and keep `UNIQUE (user_id, recipe_id)`, so a member shares each recipe once (409 "You have already shared this recipe").
+    - Delete stays owner-only.
+    - **Where:**
+      - a "Share to Community Cookbook" button on every recipe page;
+      - a small share icon on every card in `recipes.php`.
+      - Both open one small pop-up: "Say something about it" (optional, up to 1,500 characters) and an optional photo of *your* cook (same upload checks as other photos). Without a photo, the post shows the recipe's photo.
+    - **States:**
+      - guest: "Log in to share";
+      - already shared by me: "Shared, see your post" (a link to `community.php#post-N`).
+    - **No database change.** `community_posts.recipe_id` and its UNIQUE key already exist.
+  - **3. Featured section = the 3 most-shared recipes:**
+    - The homepage spotlight (now "Recipe of the week" with the Pizza / Risotto / Caponata tabs) shows the **3 recipes shared most** in the Community Cookbook: `COUNT(community_posts.recipe_id)`, all time; ties go to more likes on those shares, then the newest share.
+    - **Always 3:** if fewer than 3 recipes have been shared, fill the rest from `featured_order` (today's Pizza, Risotto, Caponata), without duplicates.
+    - **Labels:**
+      - the badge says "Most shared" and the stamp "Più condivise · Most shared";
+      - each shared recipe shows "Shared N× in the Community Cookbook";
+      - filler recipes show no count.
+    - **Web service:** `GET api/recipes.php?featured=1` returns the 3 in order, with `share_count`.
+  - **4. Culinary trends = the 3 most-engaged community posts, looping carousel:**
+    - **Which posts:** the section shows the **3 Community Cookbook posts with the most engagement**, scored as likes + comments, all time. Ties go to the newest.
+    - **Fewer than 3 engaged posts?** Fill with the newest posts.
+    - **Card:**
+      - the post photo, or the shared recipe's photo, or the default picture;
+      - type tag (Recipe / Tip / Story);
+      - date, title and a short summary (first ~120 characters);
+      - "❤ N · 💬 N";
+      - "by <first name>";
+      - "Join the conversation →" linking to `community.php#post-N`.
+    - **Looping carousel:**
+      - desktop shows all 3 side by side and moves on by one every 6 s, wrapping (1·2·3 → 2·3·1 → 3·1·2);
+      - Previous/Next wrap too;
+      - phones show one card at a time, also looping;
+      - reuse the events carousel code from 6c: a Pause/Play button, a pause on hover/focus/touch/hidden tab, no autoplay with reduced motion, and "Trend X of 3".
+    - **Web service:** `GET api/posts.php?top=3` returns the 3 posts in order, with `likes` and `comments`.
+    - The editorial news items in `data.js` no longer show on the homepage (see the open question below).
+  - **5. Sample data**, so the rankings show on a fresh import:
+    - `INSERT IGNORE` a few shared-recipe posts by the sample members (e.g. Pizza shared 3×, Cacio e pepe 2×, Arancini 1×), with some likes and comments, so the Featured and Trends sections are visibly ranked;
+    - posts are linked to members by email, as before.
+  - **Tests:**
+    - guest can't share (page + curl 401);
+    - a member shares someone else's recipe, and a second share gets 409;
+    - share with and without a photo;
+    - the Featured section shows the top 3 by share count, with the filler when fewer than 3 are shared;
+    - Trends shows the top 3 by likes + comments and updates after a new like or comment;
+    - the carousel loops both ways and autoplays (paused with reduced motion);
+    - the bowl has no line;
+    - 320px: no sideways scroll.
+  - **Test rule:** tests create and delete only their own rows and files, with the backup and before/after compare as in 9b. New tests while working; the full suite once at the end.
+  - **6. Drop the editorial news (the user's choice, 2026-12-22):**
+    - Remove the tables `news_articles` and `news_tags` from `sql/foodfusion.sql`, `docs/foodfusion-erd.sql` and `docs/foodfusion-erd.dbml`. That leaves **32 tables and 42 relationships**: the two news links (to `team_members` and `news_tags`) go too.
+    - Add a safe upgrade line for existing databases: `DROP TABLE IF EXISTS news_articles, news_tags;` (articles first, because of its foreign key).
+    - Remove the `news` array and `getNews()` from `assets/js/data.js`, and any CSS or JS used only by the old trend cards.
+    - Check the About us page and the team cards: nothing may still read news or show "articles by" a team member.
+    - Claude chat updates the `.mdj` ERD after this stage.
+  - **7. Demo data for the new Trends (replaces the old editorial trends):**
+    - Turn the 6 old trend topics into **demo Community Cookbook posts** by the sample members:
+      - "Cucina povera is back" (story);
+      - "Pumpkin season in Mantua" (recipe);
+      - "Why the pasta shape matters" (tip);
+      - and the other 3.
+    - Reuse the photos in `assets/img/trends/` as their post photos, so nothing looks empty.
+    - Give them different numbers of likes and comments, so the top 3 is clear on a fresh import. Keep the counts believable (e.g. 9, 7 and 5 engagements for the top 3; fewer for the rest).
+    - The old fixed demo rows (if any) are replaced, not duplicated: `INSERT IGNORE` with fixed post ids, members linked by email.
+    - Together with the sample shares in point 5, a fresh import shows a ranked Featured section and a ranked Trends carousel straight away.
+- [ ] **Stage T — A reusable, faster test runner in the repo.** Waiting for your OK. Do it after Stage 9d is merged, on branch `stage-t-test-runner`.
+  - **Why:**
+    - The test scripts live in a temp folder outside the repo, so each session rebuilds them.
+    - Every test drives a real browser one after another, and the carousel tests wait for real autoplay.
+    - The full suite takes 30–45 min.
+  - **Where:** a `tests/` folder at the repo root, outside `foodfusion/`, so it is never part of the submission (add it to the Stage 10 leave-out list). Add `package.json` at the root with `playwright-core`, which drives the Edge already installed, with no browser download.
+  - **One command, with choices:**
+    - `npm test -- --changed`: picks the areas whose files changed since `main` (a map from file paths to areas, e.g. `api/event*`, `includes/event-modal.php` → events);
+    - `npm test -- --area recipes`;
+    - `npm test -- --ids T84,T90`;
+    - `npm test -- --full`.
+  - **Speed (aim: full suite under 12 min):**
+    - Run in parallel, 4 workers, each with its own browser context.
+    - Log in once per role (guest / member A / member B) and reuse the saved session.
+    - Check server rules (401, 403, 409, 422, SQL injection, uploads) with plain HTTP requests, not the browser; keep the browser for what a person sees.
+    - **Test speed switch for timers:** carousels read their autoplay delay from `document.documentElement.dataset.autoplayMs` (default 6000). The runner sets it to 300 ms with `addInitScript`. This is the only site change: one line per carousel, harmless in normal use.
+    - The lockout test keeps setting `lockout_until` a few seconds ahead in MySQL, as now.
+  - **Data safety, built in:**
+    - Before every run, `mysqldump foodfusion` to `tests/backups/<date-time>.sql` (git-ignored; keep the last 5), plus a snapshot of row counts and a checksum of the user's real rows.
+    - All test data carries a marker: emails `qa+<run>@example.test`, titles starting "QA ", photo names starting `qa_`. Clean-up deletes only marked rows and files.
+    - After the run, compare with the snapshot; if anything unmarked changed, stop and say so.
+    - `npm run restore -- <backup file>` puts the database back.
+  - **Results:**
+    - `tests/results/latest.json` (git-ignored): pass / fail / time for each test.
+    - `--write-md` fills in "Actual result" and "Pass/Fail" in `docs/testing.md` for the tests that ran.
+    - A failed test is retried once; if it then passes, it is marked "flaky", not hidden.
+  - **Port the existing tests** (T01–T142 and the 9d tests) into `tests/specs/<area>.mjs`, keeping their IDs. Run the full suite once with the new runner, and compare the time and the results with the last full run.
+  - **Rules:** update CLAUDE.md and rule 7: use `npm test -- --changed` while working; `--full` only when the user asks.
 - [ ] **Stage 10 — Submission package. The user does this themselves on submission day.** This is their checklist. Claude Code only helps with a step when asked, and does nothing here before that.
   - **Before starting:** every stage is merged into `main`, and the user has checked the site works. Tag the commit `v1.0-submission`.
   - **Never clean the working project.** Build from a fresh copy of `main` into a separate folder `submission/` (add it to `.gitignore`).
@@ -254,7 +352,8 @@ Both Claudes read this file before starting work and write their result here whe
 - [x] After Stage 6b: review event booking against the brief. Done 2026-12-16 (commit 8a35635), see *Status*. ERD unchanged, because `event_bookings` already exists.
 - [x] Done 2026-12-16, see *Status*. After Stage 6 (added by Claude Code, 2026-12-16): review the web service in `api/` and the two `testing.md` fixes before `stage6-web-service` is merged into `main`. `sql/foodfusion.sql` gained a SAMPLE DATA section (rows only); no table or column changed, so the ERD needs no update.
 - [x] Done 2026-12-16, see *Status*. After Stage 6c: update the ERD for `events.created_by_user_id` (new link users → events) and the now-nullable `title_it`; review the add-event pop-up and upload safety.
-- [ ] After Stage 9b: update the ERD (`recipes.created_by_user_id` → users, `community_posts.recipe_id` → recipes; 44 relationships) and review.
+- [x] Done 2026-12-20, see *Status*. After Stage 9b: update the ERD (`recipes.created_by_user_id` → users, `community_posts.recipe_id` → recipes; 44 relationships) and review.
+- [ ] After Stage 9d (added by Claude Code, 2026-12-22): update the ERD (`docs/foodfusion-erd.mdj`): `news_articles` and `news_tags` were dropped, with their 2 relationships, so **32 tables and 42 relationships**. `docs/foodfusion-erd.sql` and `.dbml` are already updated. Then review branch `stage9d-community-home` (share any recipe, Featured recipes and Culinary trends rankings).
 - [ ] **Stage 10 (submission day):** check the package against the brief:
   - nothing missing and nothing private;
   - the ERD matches the exported SQL;
@@ -406,3 +505,39 @@ Both Claudes read this file before starting work and write their result here whe
     - Log in, add a recipe with a photo, share it, then delete it.
     - Claude chat: the ERD update and review (request above) can start.
     - After Stage 9 is merged: delete the MySQL backup copies from 18 December.
+- 2026-12-20 — Claude chat: **Stage 9a + 9b review (`965b75b`, `2ddec80`, `dff9866`): PASS, plus the ERD update.**
+  - **Schema:**
+    - matches the spec: `recipes.created_by_user_id` → users (SET NULL); `community_posts.recipe_id` → recipes (CASCADE) with `UNIQUE (user_id, recipe_id)`;
+    - 34 tables and 44 foreign keys in `docs/foodfusion-erd.sql`.
+  - **Code checked:**
+    - `recipe_create.php`, `recipe_share.php` and `recipe_delete.php` need a login and the CSRF token, and use prepared statements;
+    - create saves everything in one transaction and removes the photo on failure;
+    - share and delete check ownership (403), and a second share is caught by the UNIQUE key (409);
+    - delete only ever unlinks files under `uploads/`;
+    - member text reaches the page escaped (`escapeHtml` / `textContent`, including cook-along steps).
+  - **ERD (`docs/foodfusion-erd.mdj`) updated:**
+    - the two new columns and the two new relationships;
+    - page 2 (users → `recipes.created_by_user_id`), page 3 (a name-only `recipes` box → `community_posts.recipe_id`), and the Overview (both lines; title now says 44 relationships);
+    - lines routed with no crossings and no lines through boxes;
+    - checked against the DBML: every column, NULL flag and relationship matches, with no duplicate ids or broken references.
+  - **Data safety:** the tests deleted the user's real "Testing_2" event photo. Claude Code's new safeguards (tests delete only what they created, plus a backup and a before/after compare) are the right fix. Keep them for every future stage.
+  - **Before merging:** the user tries add → share → delete once in the browser. Then the user merges `stage9-recipes` into `main` (the full suite already passed: 138 pass, 0 fail).
+  - **Next:** Stage 8 (password reset). Add the 992–1024px homepage overflow to the finishing list for week 2.
+- 2026-12-22 — Claude Code: **Stage 9d done** on branch `stage9d-community-home` (pushed, not merged into `main`).
+  - **Branch:** made from `main` as asked. `main` does not have Stage 9a/9b yet and 9d builds on them, so I merged `stage9-recipes` into this branch (not into `main`). Merging `stage9d-community-home` into `main` later brings 9a and 9b with it.
+  - **1. Bowl:** the light-blue line across the bowl is gone (`includes/art/recipes.php`). The only other straight lines in `includes/art/` are the ground lines in `about.php` and `educational.php`, which belong there.
+  - **2. Share any recipe:** `api/recipe_share.php` lets any member share any recipe once (second time: 409 "You have already shared this recipe"), with an optional note (up to 1,500 characters) and an optional photo of their cook (same upload checks as the community form; without one the post uses the recipe's photo). Delete is still owner-only. New `includes/share-modal.php` and `assets/js/recipe-share.js`: a "Share to Community Cookbook" button under every recipe and a small share icon on every card in `recipes.php`; guests see "Log in to share", members who already shared see "Shared, see your post" (links to `community.php#post-N`). No database change.
+  - **3. Featured recipes:** the 3 most shared recipes (ties: more likes on the shares, then the newest share), topped up from `featured_order`. `GET api/recipes.php?featured=1` returns them in order with `share_count`. **Changed at your request during the stage:** no round cut-outs, no spinning, no "Most shared" stamp or badge. The section now has a visible heading "Featured recipes" / "In primo piano" with a "Featured" label, a 01 / 03 counter and Previous / Next buttons; each slide shows the recipe's own photo in a rectangle frame tagged "Featured · 01", and the tabs below have small photos. "Shared N× in the Community Cookbook" shows under the description of shared recipes; fillers show no count.
+  - **Photos:** you asked me to download placeholder photos from the web. I did not: once the round cut-outs were gone, every featured recipe uses its own photo, and all 19 recipes already have one. Say if you want any replaced.
+  - **4. Culinary trends:** the 3 Community Cookbook posts with the most likes + comments (ties: newest), topped up with the newest posts; `GET api/posts.php?top=3`. Looping carousel (3 cards on desktop, 2 on tablets, 1 on phones), moving on by one every 6 s with Pause / Play, holding on hover, focus, touch and hidden tabs, and no autoplay with reduced motion. The events carousel now uses the same autoplay code (`createAutoplay` in `assets/js/home.js`).
+  - **5 and 7. Sample data** (`sql/foodfusion.sql`, section "SAMPLE DATA (stage 9d)", safe to run again): shared posts (Pizza 3×, Cacio e pepe 2×, Arancini 1×) and the 6 old trend topics as community posts by the sample members, with photos from `assets/img/trends/`, likes and comments (top 3: 10, 8 and 7).
+  - **6. News tables dropped:** `news_articles` and `news_tags` are gone from `sql/foodfusion.sql` (with `DROP TABLE IF EXISTS news_articles, news_tags;` for existing databases), `docs/foodfusion-erd.sql` and `.dbml`: **32 tables, 42 relationships**. The news array and `getNews()` are gone from `data.js`; About us did not use them. Claude chat: please update the `.mdj` (request above).
+  - **Also fixed:** a long unbroken word in a member's recipe title (found with the XSS test recipe) made recipe cards up to 64px wider than a 320px phone. Card titles now break long words (`style.css`).
+  - **Other files:** `api/recipes.php`, `api/posts.php`, `index.php`, `recipe.php`, `recipes.php`, `assets/js/` (`data.js`, `home.js`, `recipe-page.js`, `recipes.js`), `assets/css/style.css` (featured section rewritten, new section 35), `docs/testing.md`.
+  - **How it was checked:** sql/foodfusion.sql imported twice (second run adds nothing) and into an empty database; screenshots at 1366px, 1100px and 375px; 10 new tests (T143–T152), plus the tests for the areas I changed: recipes, community, homepage and the event carousel (T11–T15, T24, T30–T40, T44, T49–T54, T56–T61, T84–T94, T105–T117, T126–T142). **80 pass, 1 fails: T127**, only because the database has 2 ingredient rows that are not test data ("Blah blah is this work?" and "Let find out.", ids 1403 and 1404, used by no recipe; they look like your own try of the recipe form). Tests changed for 9d are noted in `docs/testing.md` (T35, T49–T52, T129, T130, T132, T135–T137, T142). The full suite was not run (rule 7). Every run ended "Real data unchanged" except one, where the difference was your own share of Farinata (post 33), made while the tests ran; I left it.
+  - **Found, not fixed:** the 992–1199px homepage overflow (+12px, from the `g-lg-5` rows) is still there, as noted in 9b.
+  - **For you:**
+    - Look at the new Featured recipes section and try sharing a recipe (with and without a photo).
+    - Delete or keep the 2 ingredient rows above (T127 passes once they are gone).
+    - Rule 7 on this board still says the full suite runs at "merge"; your message today says only on "full test". Update the rule if you want it written down.
+    - Claude chat: the ERD update (request above).

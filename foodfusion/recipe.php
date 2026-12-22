@@ -7,7 +7,7 @@
 $recipeId    = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $pageTitle   = 'Recipe';
 $currentPage = 'recipes';
-$pageScripts = ['assets/js/recipe.js', 'assets/js/recipe-page.js'];
+$pageScripts = ['assets/js/recipe.js', 'assets/js/recipe-share.js', 'assets/js/recipe-page.js'];
 include 'includes/header.php';
 ?>
 
@@ -31,8 +31,11 @@ include 'includes/header.php';
         <ul class="meta-chips" id="recipeMeta"></ul>
         <p class="recipe-by recipe-by--page" id="recipeBy" hidden></p>
         <div class="mt-4" id="recipeShare"></div>
-        <!-- Only for the member who added this recipe (stage 9b): share it to the
-             Community Cookbook, or delete it. Filled by recipe-page.js. -->
+        <!-- Share to Community Cookbook (stage 9d: any member, any recipe;
+             guests get "Log in to share"). Filled by recipe-page.js. -->
+        <div class="recipe-community" id="recipeCommunity"></div>
+        <!-- Only for the member who added this recipe (stage 9b): delete it.
+             Filled by recipe-page.js. -->
         <div class="owner-panel" id="recipeOwner" hidden></div>
       </div>
       <div>
@@ -83,4 +86,5 @@ include 'includes/header.php';
   </section>
 </main>
 
+<?php if (current_user()) include 'includes/share-modal.php'; ?>
 <?php include 'includes/footer.php'; ?>
