@@ -2,7 +2,6 @@
 <svg viewBox="0 0 400 340" focusable="false">
   <ellipse cx="200" cy="300" rx="150" ry="22" fill="#1F3546" opacity="0.15"/>
   <path d="M60,170 H340 C340,250 280,300 200,300 C120,300 60,250 60,170 Z" fill="#FFF8EE" stroke="#1F3546" stroke-width="5"/>
-  <path d="M84,200 H316" stroke="#93B6CE" stroke-width="10" stroke-linecap="round"/>
   <ellipse cx="200" cy="170" rx="140" ry="30" fill="#F2CF7A" stroke="#1F3546" stroke-width="5"/>
   <path d="M100,168 C130,140 170,190 200,160 C230,130 260,185 300,165 M120,178 C150,160 180,195 220,172 C250,156 270,186 290,176" stroke="#D9AE52" stroke-width="5" stroke-linecap="round" fill="none"/>
   <ellipse cx="200" cy="160" rx="54" ry="16" fill="#D24E1A"/>

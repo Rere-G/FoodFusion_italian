@@ -53,8 +53,9 @@ function formatAmount(qty, unit) {
  */
 function ingredientAmount(ingredient, servings, units) {
   const source = units === 'us' ? ingredient.us : ingredient.metric;
-  // No amount (e.g. "salt, to taste" or "oil, for frying"): show the note instead
-  if (source.qty === null) return ingredient.note || 'To taste';
+  // No amount (e.g. "salt, to taste" or "oil, for frying"): show the note instead.
+  // A member's line we could not read has no note either: nothing to show.
+  if (source.qty === null) return ingredient.note || '';
   return formatAmount(source.qty * servings, source.unit);
 }
 

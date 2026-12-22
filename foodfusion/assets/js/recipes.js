@@ -54,6 +54,7 @@
         <div class="menu-card__photo">
           ${photo}
           <span class="menu-card__stamp" aria-hidden="true">${COURSE_LABELS[recipe.course]}</span>
+          ${yourRecipeBadgeHtml(recipe)}
           ${recipe.dietary.length ? `<span class="menu-card__diets">${recipe.dietary.map(d => `<span><i class="bi bi-check2-circle" aria-hidden="true"></i> ${DIETARY_LABELS[d]}</span>`).join('')}</span>` : ''}
         </div>
         <div class="menu-card__body">
@@ -66,7 +67,11 @@
             <div><dt>Difficoltà <span class="visually-hidden">(difficulty)</span></dt><dd><span class="menu-card__dots" aria-hidden="true">${dots}</span> ${DIFFICULTY_LABELS[recipe.difficulty]}</dd></div>
             <div><dt>Porzioni <span class="visually-hidden">(serves)</span></dt><dd>${recipe.base_servings}</dd></div>
           </dl>
-          <span class="menu-card__cta" aria-hidden="true">Cuciniamo <i class="bi bi-arrow-right"></i></span>
+          ${addedByHtml(recipe)}
+          <div class="menu-card__foot">
+            <span class="menu-card__cta" aria-hidden="true">Cuciniamo <i class="bi bi-arrow-right"></i></span>
+            ${shareAreaHtml(recipe, true)}
+          </div>
         </div>
       </article>`;
   }
@@ -246,6 +251,12 @@
     if (!tab) return;
     form.elements.course.value = tab.dataset.course;
     render();
+  });
+
+  // Shared from a card (recipe-share.js): keep it shared when the cards are drawn again
+  document.addEventListener('recipe-shared', event => {
+    const recipe = allRecipes.find(r => r.id === event.detail.recipeId);
+    if (recipe) recipe.shared_post_id = event.detail.postId;
   });
 
   /* ---------- Start ------------------------------------------------------ */

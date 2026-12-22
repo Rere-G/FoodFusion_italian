@@ -280,11 +280,24 @@ include 'includes/header.php';
   <!-- 3. FEATURED RECIPES (Bootstrap carousel) ========================== -->
   <section class="ff-section ff-section--marine spotlight" aria-labelledby="spotlightHeading">
     <div class="container-xl">
-      <h2 class="visually-hidden" id="spotlightHeading">Featured recipes</h2>
-      <!-- Slides and recipe tabs are filled in by home.js from getFeaturedRecipes().
-           No auto-advance: visitors move between recipes with the tabs (or by swiping). -->
+      <div class="spotlight__head">
+        <div>
+          <p class="eyebrow eyebrow--sable"><i class="bi bi-star-fill" aria-hidden="true"></i> Featured</p>
+          <h2 class="ff-heading" id="spotlightHeading">Featured recipes</h2>
+          <p class="ff-italian ff-italian--lg ff-italian--sable">In primo piano</p>
+          <p class="spotlight__intro">Three dishes in the spotlight: the recipes our members share most in the Community Cookbook.</p>
+        </div>
+        <div class="spotlight__controls">
+          <p class="spotlight__counter" id="spotlightCounter" aria-live="polite"></p>
+          <button type="button" class="icon-btn icon-btn--lg" data-bs-target="#spotlightCarousel" data-bs-slide="prev" aria-label="Previous featured recipe"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" class="icon-btn icon-btn--lg" data-bs-target="#spotlightCarousel" data-bs-slide="next" aria-label="Next featured recipe"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <!-- Slides and recipe tabs are filled in by home.js from getFeaturedRecipes():
+           the 3 recipes shared most in the Community Cookbook (api/recipes.php?featured=1).
+           No auto-advance: visitors move between recipes with the arrows, the photo tabs or by swiping. -->
       <div id="spotlightCarousel" class="carousel slide carousel-fade" data-bs-interval="false" data-bs-touch="true"
-           aria-roledescription="carousel" aria-label="Featured recipes">
+           aria-roledescription="carousel" aria-labelledby="spotlightHeading">
         <div class="carousel-inner" id="spotlightSlides">
           <p class="loading-note">Loading the featured recipes&hellip;</p>
         </div>
@@ -313,7 +326,7 @@ include 'includes/header.php';
   </section>
 
 
-  <!-- 5. CULINARY TRENDS: Bootstrap carousel ============================== -->
+  <!-- 5. CULINARY TRENDS: the most engaged Community Cookbook posts ===== -->
   <section class="ff-section ff-section--piscine trends" aria-labelledby="trendsTitle">
     <!-- Drifting kitchen bits in the background -->
     <svg class="trends__deco trends__deco--left float-slow" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
@@ -328,7 +341,7 @@ include 'includes/header.php';
     <div class="container-xl position-relative">
       <div class="section-head section-head--split" data-reveal>
         <div>
-          <p class="eyebrow eyebrow--navy"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> What's cooking</p>
+          <p class="eyebrow eyebrow--navy"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Most talked about in the Community Cookbook</p>
           <h2 class="ff-heading" id="trendsTitle">Culinary trends</h2>
           <p class="ff-italian ff-italian--lg ff-italian--navy">Tendenze in cucina</p>
         </div>
@@ -338,11 +351,18 @@ include 'includes/header.php';
           <button type="button" class="icon-btn icon-btn--lg" data-bs-target="#trendsCarousel" data-bs-slide="next" aria-label="Next trend"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
         </div>
       </div>
-      <!-- Trend cards, several per slide (setupGroupedCarousel). Bootstrap's default wrap keeps sliding forward
-           from the last slide into the first. No data-bs-ride: it moves only on request. -->
-      <div id="trendsCarousel" class="carousel slide ff-carousel trend-carousel" aria-roledescription="carousel" aria-labelledby="trendsTitle" data-reveal style="--delay: 0.1s">
-        <div class="carousel-inner" id="newsList"><p class="loading-note">Loading trends&hellip;</p></div>
-        <div class="carousel-indicators ff-carousel__dots" id="trendsDots"></div>
+      <!-- The three posts with the most likes + comments (home.js, api/posts.php?top=3).
+           It loops both ways and moves on by one card every 6 seconds, with a
+           Pause button; it pauses on hover, keyboard focus and touch, and does
+           not start by itself when reduced motion is preferred. -->
+      <div id="trendsCarousel" class="carousel slide trend-stage" aria-roledescription="carousel" aria-labelledby="trendsTitle" data-reveal style="--delay: 0.1s">
+        <div class="carousel-inner"><p class="loading-note">Loading trends&hellip;</p></div>
+        <div class="trend-stage__controls">
+          <div class="carousel-indicators ff-carousel__dots"></div>
+          <button type="button" class="event-stage__play" id="trendsPlay">
+            <i class="bi bi-pause-fill" aria-hidden="true"></i> <span>Pause</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -392,7 +412,7 @@ include 'includes/header.php';
           </figure>
         </div>
 
-        <!-- Filled in by home.js from data.js -->
+        <!-- Filled in by home.js from api/recipes.php (regions and their map dishes) -->
         <div class="col-lg-7" id="regionPanel" aria-live="polite">
           <p class="loading-note">Loading recipes&hellip;</p>
         </div>

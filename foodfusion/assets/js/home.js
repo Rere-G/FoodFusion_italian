@@ -1,9 +1,9 @@
 /* =====================================================================
    home.js: homepage only. Fills each section with data from data.js.
    1. Region map          5. Mission counters
-   2. Cook along          6. Featured recipe spotlight
+   2. Cook along          6. Featured recipes (the most shared)
    3. Postcard stories    7. Latest recipes
-   4. Events carousel     8. Culinary trends carousel (Bootstrap)
+   4. Events carousel     8. Culinary trends: the most engaged posts
    Plus: scroll reveal and the hero typewriter line.
    ===================================================================== */
 
@@ -175,40 +175,68 @@ function eventPeekHtml(event, index, sliver) {
  * prefers reduced motion. While it plays, "Event X of N" is not read out
  * (aria-live off), so screen readers are not interrupted every 6 seconds.
  */
-const EVENTS_AUTOPLAY_MS = 6000;
 const eventsState = {
   list: [],               // the events from api/events.php
-  timer: null,
-  userPaused: false,      // the Pause button (or reduced motion)
-  holds: new Set(),       // 'hover', 'focus', 'touch', 'hidden': pause for now
-  touchTimer: null
+  autoplay: null          // createAutoplay() below
 };
 
 function eventsCarousel() { return document.getElementById('eventsCarousel'); }
 
-function stopEventsAutoplay() {
-  clearInterval(eventsState.timer);
-  eventsState.timer = null;
-}
-
 /* (Re)start the 6-second timer if nothing is holding the carousel still */
-function updateEventsAutoplay() {
-  stopEventsAutoplay();
-  const root = eventsCarousel();
-  const playing = eventsState.list.length > 1 && !eventsState.userPaused && eventsState.holds.size === 0;
-  document.getElementById('eventsStatus').setAttribute('aria-live', playing ? 'off' : 'polite');
-  if (playing) {
-    eventsState.timer = setInterval(() => bootstrap.Carousel.getOrCreateInstance(root).next(), EVENTS_AUTOPLAY_MS);
-  }
-  root.dataset.autoplay = playing ? 'on' : 'off';   // read by the tests and the CSS
-}
+function updateEventsAutoplay() { eventsState.autoplay?.update(); }
 
-function showPlayButton() {
-  const button = document.getElementById('eventsPlay');
-  button.innerHTML = eventsState.userPaused
-    ? '<i class="bi bi-play-fill" aria-hidden="true"></i> <span>Play</span>'
-    : '<i class="bi bi-pause-fill" aria-hidden="true"></i> <span>Pause</span>';
-  button.setAttribute('aria-label', eventsState.userPaused ? 'Play the events slideshow' : 'Pause the events slideshow');
+/*
+ * Autoplay shared by the events and the trends carousels (stage 9d moved
+ * it out of the events code so both behave the same). It moves the
+ * Bootstrap carousel on every 6 seconds while it has more than one slide,
+ * and holds still on hover, keyboard focus, touch (10 s) and while the tab
+ * is hidden. The Pause / Play button stops it for good; with reduced motion
+ * it starts paused. While it plays, the status line ("Event 2 of 6") is not
+ * read out (aria-live off). root.dataset.autoplay says "on" or "off".
+ */
+const AUTOPLAY_MS = 6000;
+
+function createAutoplay({ root, playButton, statusEl, name, count }) {
+  const state = { timer: null, userPaused: prefersReducedMotion(), holds: new Set(), touchTimer: null };
+
+  function update() {
+    clearInterval(state.timer);
+    state.timer = null;
+    const playing = count() > 1 && !state.userPaused && state.holds.size === 0;
+    statusEl.setAttribute('aria-live', playing ? 'off' : 'polite');
+    if (playing) {
+      state.timer = setInterval(() => bootstrap.Carousel.getOrCreateInstance(root).next(), AUTOPLAY_MS);
+    }
+    root.dataset.autoplay = playing ? 'on' : 'off';   // read by the tests and the CSS
+  }
+
+  function showButton() {
+    playButton.innerHTML = state.userPaused
+      ? '<i class="bi bi-play-fill" aria-hidden="true"></i> <span>Play</span>'
+      : '<i class="bi bi-pause-fill" aria-hidden="true"></i> <span>Pause</span>';
+    playButton.setAttribute('aria-label', `${state.userPaused ? 'Play' : 'Pause'} the ${name} slideshow`);
+  }
+
+  // Pause while the visitor is looking at it or using it
+  const hold = (reason, on) => { on ? state.holds.add(reason) : state.holds.delete(reason); update(); };
+  root.addEventListener('mouseenter', () => hold('hover', true));
+  root.addEventListener('mouseleave', () => hold('hover', false));
+  root.addEventListener('focusin', () => hold('focus', true));
+  root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget)) hold('focus', false); });
+  root.addEventListener('touchstart', () => {
+    hold('touch', true);
+    clearTimeout(state.touchTimer);
+    state.touchTimer = setTimeout(() => hold('touch', false), 10000);
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));
+
+  playButton.addEventListener('click', () => {
+    state.userPaused = !state.userPaused;
+    showButton();
+    update();
+  });
+  showButton();
+  return { update };
 }
 
 /* Draw every slide. activeId: the event to show first (e.g. one just added). */
@@ -274,25 +302,10 @@ async function setupEvents() {
     updateEventsAutoplay();   // a full 6 seconds on each event, also after a manual move
   });
 
-  // Pause while the visitor is looking at it or using it
-  const hold = (name, on) => { on ? eventsState.holds.add(name) : eventsState.holds.delete(name); updateEventsAutoplay(); };
-  root.addEventListener('mouseenter', () => hold('hover', true));
-  root.addEventListener('mouseleave', () => hold('hover', false));
-  root.addEventListener('focusin', () => hold('focus', true));
-  root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget)) hold('focus', false); });
-  root.addEventListener('touchstart', () => {
-    hold('touch', true);
-    clearTimeout(eventsState.touchTimer);
-    eventsState.touchTimer = setTimeout(() => hold('touch', false), 10000);
-  }, { passive: true });
-  document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));
-
-  eventsState.userPaused = prefersReducedMotion();   // main.js
-  showPlayButton();
-  document.getElementById('eventsPlay').addEventListener('click', () => {
-    eventsState.userPaused = !eventsState.userPaused;
-    showPlayButton();
-    updateEventsAutoplay();
+  // Autoplay with Pause / Play, holding still on hover, focus, touch and a hidden tab
+  eventsState.autoplay = createAutoplay({
+    root, playButton: document.getElementById('eventsPlay'), statusEl: document.getElementById('eventsStatus'),
+    name: 'events', count: () => eventsState.list.length
   });
 
   // Save my seat / Cancel (one listener for every slide)
@@ -512,52 +525,33 @@ async function setupMissionStats() {
 
 /* ---------- 6. Featured recipes carousel ----------------------------- */
 /* Bootstrap's carousel (bootstrap.bundle.js) handles sliding, swiping,
-   keyboard arrows and the active tab; we only write the slides. */
+   keyboard arrows and the active tab; we only write the slides.
+   Stage 9d: the three recipes shared most in the Community Cookbook
+   (api/recipes.php?featured=1), topped up with FoodFusion's own picks when
+   fewer than three have been shared. Each slide shows the recipe's photo
+   in a framed rectangle with a "Featured" tag; shared recipes also say how
+   often they were shared. The tabs underneath are photo thumbnails. */
 
-const SPOTLIGHT_BADGE = `
-  <svg class="spotlight__badge" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-    <defs><path id="badgeRing" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"/></defs>
-    <circle cx="100" cy="100" r="96" fill="#F2C84B"/>
-    <text><textPath href="#badgeRing">RICETTA DELLA SETTIMANA &#8226; RECIPE OF THE WEEK &#8226;</textPath></text>
-    <path d="M100,72 l8,17 19,2 -14,13 4,19 -17,-10 -17,10 4,-19 -14,-13 19,-2 Z" fill="#B23E10"/>
-  </svg>`;
-
-/* The dish: a cut-out photo that turns slowly, with shadows that stay still.
-   A recipe without a cut-out yet shows an empty plate with its region icon. */
-function spotlightDishHtml(recipe, isFirst) {
-  const shadows = `
-    <span class="spotlight__shadow spotlight__shadow--ambient" aria-hidden="true"></span>
-    <span class="spotlight__shadow spotlight__shadow--contact" aria-hidden="true"></span>`;
-  if (recipe.cutout_image) {
-    return `
-      <div class="spotlight__dish">${shadows}
-        <img class="spotlight__food" src="${escapeHtml(recipe.cutout_image)}" alt="${escapeHtml(recipe.image_alt)}"
-             width="640" height="640" ${isFirst ? 'fetchpriority="high"' : 'loading="lazy"'}>
-      </div>`;
-  }
-  return `
-    <div class="spotlight__dish">${shadows}
-      <div class="spotlight__plate" role="img" aria-label="${escapeHtml(recipe.image_alt)}">${regionIcon(recipe.region, 72)}</div>
-    </div>`;
-}
+const twoDigits = n => String(n).padStart(2, '0');
 
 function spotlightSlideHtml(recipe, index, total) {
   const isFirst = index === 0;
   return `
     <div class="carousel-item${isFirst ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${total}">
-      <div class="row g-4 g-lg-5 align-items-center">
-        <div class="col-lg-5 d-flex justify-content-center">
-          <div class="spotlight__art">
-            ${isFirst ? SPOTLIGHT_BADGE : ''}
-            ${spotlightDishHtml(recipe, isFirst)}
+      <div class="row g-4 g-xl-5 align-items-center">
+        <div class="col-lg-6">
+          <div class="spotlight__frame">
+            <img class="spotlight__photo" src="${escapeHtml(recipe.image)}" alt="${escapeHtml(recipe.image_alt)}"
+                 width="1200" height="900" ${isFirst ? 'fetchpriority="high"' : 'loading="lazy"'}>
+            <span class="spotlight__tag"><i class="bi bi-star-fill" aria-hidden="true"></i> Featured &middot; ${twoDigits(index + 1)}</span>
           </div>
         </div>
-        <div class="col-lg-7">
-          <p class="eyebrow eyebrow--sable"><i class="bi bi-star-fill" aria-hidden="true"></i> ${isFirst ? 'Recipe of the week' : 'Featured recipe'}</p>
+        <div class="col-lg-6">
           <p class="spotlight__region">${regionIcon(recipe.region, 18)} ${REGION_LABELS[recipe.region]} &middot; ${COURSE_LABELS[recipe.course]}</p>
           <h3 class="spotlight__title">${escapeHtml(recipe.title)}</h3>
           <p class="ff-italian ff-italian--lg ff-italian--sable">${escapeHtml(recipe.title_en)}</p>
           <p class="spotlight__desc">${escapeHtml(recipe.description)}</p>
+          ${recipe.share_count ? `<p class="spotlight__shared"><i class="bi bi-share" aria-hidden="true"></i> Shared ${recipe.share_count}&times; in the Community Cookbook</p>` : ''}
           <ul class="spotlight__chips">
             <li><i class="bi bi-clock" aria-hidden="true"></i> ${escapeHtml(recipeTimeLabel(recipe))}</li>
             <li><i class="bi bi-bar-chart" aria-hidden="true"></i> ${DIFFICULTY_LABELS[recipe.difficulty]}</li>
@@ -574,9 +568,11 @@ function spotlightSlideHtml(recipe, index, total) {
 }
 
 async function renderSpotlight() {
-  const featured = await getFeaturedRecipes();
+  let featured = [];
+  try { featured = await getFeaturedRecipes(); } catch (error) { /* the loading note stays */ }
   const slides = document.getElementById('spotlightSlides');
   const tabs = document.getElementById('spotlightTabs');
+  const counter = document.getElementById('spotlightCounter');
   if (!slides || !tabs || !featured.length) return;
 
   slides.innerHTML = featured.map((recipe, i) => spotlightSlideHtml(recipe, i, featured.length)).join('');
@@ -584,23 +580,30 @@ async function renderSpotlight() {
   // Bootstrap moves the "active" class and aria-current between these tabs
   tabs.innerHTML = featured.map((recipe, i) => `
     <button type="button" data-bs-target="#spotlightCarousel" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''}>
-      <span class="spotlight__tab-icon">${regionIcon(recipe.region, 18)}</span>
-      <span><strong>${escapeHtml(recipe.title)}</strong> <span class="spotlight__tab-en">${escapeHtml(recipe.title_en)}</span></span>
+      <img class="spotlight__thumb" src="${escapeHtml(recipe.image)}" alt="" loading="lazy">
+      <span class="spotlight__tab-text"><span class="spotlight__tab-num">${twoDigits(i + 1)}</span>
+        <strong>${escapeHtml(recipe.title)}</strong> <span class="spotlight__tab-en">${escapeHtml(recipe.title_en)}</span></span>
     </button>`).join('');
+
+  const total = twoDigits(featured.length);
+  counter.textContent = `01 / ${total}`;
+  const root = document.getElementById('spotlightCarousel');
+  root.addEventListener('slid.bs.carousel', event => { counter.textContent = `${twoDigits(event.to + 1)} / ${total}`; });
 
   // Start the carousel now. Bootstrap only listens for swipes once it exists,
   // so without this a phone swipe did nothing until a tab had been clicked.
   if (typeof bootstrap !== 'undefined') {
-    bootstrap.Carousel.getOrCreateInstance(document.getElementById('spotlightCarousel'),
-      { interval: false, ride: false, wrap: true, touch: true, keyboard: true });
+    bootstrap.Carousel.getOrCreateInstance(root, { interval: false, ride: false, wrap: true, touch: true, keyboard: true });
   }
 }
 
 
 /* ---------- 7. Latest recipes ---------------------------------------- */
-/* Newest first: the highest ids were added last (phase 2: ORDER BY created_at DESC) */
+/* The four newest recipes, by recipes.created_at (api/recipes.php) */
 async function renderLatestRecipes() {
-  const latest = (await getRecipes()).slice().sort((a, b) => b.id - a.id).slice(0, 4);
+  // Newest first by created_at (the id breaks a tie)
+  const latest = (await getRecipes()).slice()
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 4);
   document.getElementById('latestRecipes').innerHTML = latest.map((recipe, index) => `
     <li class="latest-item" data-reveal style="--delay: ${index * 0.1}s">
       <span class="latest-item__badge"><i class="bi bi-stars" aria-hidden="true"></i> New</span>
@@ -610,39 +613,115 @@ async function renderLatestRecipes() {
 }
 
 
-/* ---------- 8. Culinary trends carousel ------------------------------ */
-/* Photo cards, 3 per slide on large screens, 2 on tablets, 1 on phones */
+/* ---------- 8. Culinary trends: the most engaged community posts ---- */
+/*
+ * Stage 9d: the three Community Cookbook posts with the most likes +
+ * comments (api/posts.php?top=3; a tie goes to the newest, and the newest
+ * posts fill in when fewer have any). The editorial news cards are gone.
+ *
+ * A looping carousel built like the events one: each slide holds all the
+ * cards in turn (1·2·3, then 2·3·1, then 3·1·2), so on a wide screen the
+ * row moves on by one card; tablets show two cards, phones one (CSS).
+ * Only the first card of a slide is that slide's own: the cards after it
+ * repeat other slides, so they are hidden from screen readers and skipped
+ * by the Tab key (the arrows and dots reach every trend). Autoplay, Pause
+ * and the holds come from createAutoplay() (section 4).
+ */
+const TREND_TYPES = {
+  recipe: { label: 'Recipe', icon: 'bi-journal-text' },
+  tip:    { label: 'Tip',    icon: 'bi-lightbulb' },
+  story:  { label: 'Story',  icon: 'bi-envelope-heart' }
+};
+const trendsState = { list: [], autoplay: null };
 
-function trendCardHtml(item, index) {
-  const photo = item.image
-    ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.image_alt)}" loading="lazy">`
-    : `<div class="photo-placeholder" role="img" aria-label="${escapeHtml(item.image_alt)}"></div>`;
+/* The first ~120 characters, cut at a space */
+function trendSummary(text) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= 120) return flat;
+  return flat.slice(0, 120).replace(/\s+\S*$/, '') + '…';
+}
+
+function trendCardHtml(post, repeat) {
+  const type = TREND_TYPES[post.type];
+  const image = post.image || post.shared_recipe?.image || 'assets/img/recipe-default.svg';
+  const alt = post.image ? post.image_alt : post.shared_recipe ? post.shared_recipe.image_alt : '';
+  const comments = post.comment_count;
   return `
-    <li>
+    <li class="trend-row__item"${repeat ? ' aria-hidden="true"' : ''}>
       <article class="trend-card">
         <div class="trend-card__media">
-          ${photo}
-          <span class="trend-card__tag"><i class="bi ${escapeHtml(item.icon || 'bi-fire')}" aria-hidden="true"></i> ${escapeHtml(item.tag)}</span>
-          <time class="trend-card__stamp" datetime="${item.published_on}">${formatDate(item.published_on)}</time>
+          <img src="${escapeHtml(image)}" alt="${escapeHtml(alt)}" loading="lazy">
+          <span class="trend-card__tag"><i class="bi ${type.icon}" aria-hidden="true"></i> ${type.label}</span>
+          <time class="trend-card__stamp" datetime="${escapeHtml(post.created_at)}">${formatDate(post.created_at)}</time>
         </div>
         <div class="trend-card__body">
-          <p class="trend-card__kicker">Trend ${String(index + 1).padStart(2, '0')}</p>
-          <h3 class="trend-card__title"><a class="stretched-link" href="community.php">${escapeHtml(item.title)}</a></h3>
-          <p class="trend-card__text">${escapeHtml(item.summary)}</p>
-          <span class="trend-card__more" aria-hidden="true">Talk about it <i class="bi bi-arrow-right"></i></span>
+          <h3 class="trend-card__title">${escapeHtml(post.title)}</h3>
+          <p class="trend-card__text">${escapeHtml(trendSummary(post.body))}</p>
+          <p class="trend-card__meta">
+            <span><i class="bi bi-heart-fill" aria-hidden="true"></i> ${post.likes} <span class="visually-hidden">${post.likes === 1 ? 'like' : 'likes'}</span></span>
+            <span aria-hidden="true">&middot;</span>
+            <span><i class="bi bi-chat-fill" aria-hidden="true"></i> ${comments} <span class="visually-hidden">${comments === 1 ? 'comment' : 'comments'}</span></span>
+            <span class="trend-card__by">by ${escapeHtml(post.user_name)}</span>
+          </p>
+          <a class="trend-card__more stretched-link" href="community.php#post-${post.id}"${repeat ? ' tabindex="-1"' : ''}>
+            Join the conversation <i class="bi bi-arrow-right" aria-hidden="true"></i><span class="visually-hidden">: ${escapeHtml(post.title)}</span></a>
         </div>
       </article>
     </li>`;
 }
 
-async function renderTrends() {
-  setupGroupedCarousel({                             // from main.js
-    root: document.getElementById('trendsCarousel'),
-    items: await getNews(),
-    renderItem: trendCardHtml,
-    itemName: 'trends',
-    statusEl: document.getElementById('trendsStatus')
+function renderTrends() {
+  const root = document.getElementById('trendsCarousel');
+  const list = trendsState.list;
+  const count = list.length;
+  const status = document.getElementById('trendsStatus');
+  root.classList.toggle('trend-stage--empty', count === 0);
+  root.classList.toggle('trend-stage--single', count === 1);
+
+  if (!count) {
+    root.querySelector('.carousel-inner').innerHTML =
+      '<p class="event-empty">No community posts yet. <a href="community.php">Be the first to share one</a>.</p>';
+    root.querySelector('.carousel-indicators').innerHTML = '';
+    status.textContent = '';
+    trendsState.autoplay.update();
+    return;
+  }
+
+  const shown = Math.min(count, 3);
+  root.querySelector('.carousel-inner').innerHTML = list.map((post, i) => `
+    <div class="carousel-item${i === 0 ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${count}">
+      <ul class="trend-row" style="--cards: ${shown}">
+        ${Array.from({ length: shown }, (_, k) => trendCardHtml(list[(i + k) % count], k > 0)).join('')}
+      </ul>
+    </div>`).join('');
+  root.querySelector('.carousel-indicators').innerHTML = count > 1 ? list.map((post, i) => `
+    <button type="button" data-bs-target="#trendsCarousel" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''}
+      aria-label="Trend ${i + 1}: ${escapeHtml(post.title)}"></button>`).join('') : '';
+  status.textContent = `Trend 1 of ${count}`;
+  bootstrap.Carousel.getOrCreateInstance(root, { interval: false, ride: false, wrap: count > 1, touch: count > 1, keyboard: true });
+  trendsState.autoplay.update();
+}
+
+async function setupTrends() {
+  const root = document.getElementById('trendsCarousel');
+  if (!root || typeof bootstrap === 'undefined') return;
+  root.addEventListener('slid.bs.carousel', event => {
+    document.getElementById('trendsStatus').textContent = `Trend ${event.to + 1} of ${trendsState.list.length}`;
+    trendsState.autoplay.update();   // a full 6 seconds on each trend
   });
+  trendsState.autoplay = createAutoplay({
+    root, playButton: document.getElementById('trendsPlay'), statusEl: document.getElementById('trendsStatus'),
+    name: 'trends', count: () => trendsState.list.length
+  });
+  try {
+    trendsState.list = await getTopPosts(3);   // data.js -> api/posts.php?top=3
+  } catch (error) {
+    trendsState.list = [];
+    renderTrends();
+    root.querySelector('.carousel-inner').innerHTML = '<p class="event-empty">We could not load the trends. Please try again later.</p>';
+    return;
+  }
+  renderTrends();
 }
 
 
@@ -696,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMissionStats();
   renderSpotlight();
   renderLatestRecipes();
-  renderTrends();
+  setupTrends();
   setupRegionMap();
   setupHomeCookAlong();
   renderStories();
